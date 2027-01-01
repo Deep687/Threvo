@@ -17,7 +17,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['name', 'email', 'password', 'avatar'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'admin_totp_secret', 'admin_totp_step'])]
 class User extends Authenticatable implements MustVerifyEmailContract
 {
     /** @use HasFactory<UserFactory> */
@@ -30,6 +30,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
      */
     protected $attributes = [
         'can_create_workspaces' => false,
+        'role' => 'user',
     ];
 
     /**
@@ -43,6 +44,9 @@ class User extends Authenticatable implements MustVerifyEmailContract
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'suspended_at' => 'datetime',
+            'admin_totp_secret' => 'encrypted',
+            'admin_totp_step' => 'integer',
             'can_create_workspaces' => 'boolean',
         ];
     }
@@ -70,6 +74,6 @@ class User extends Authenticatable implements MustVerifyEmailContract
     public function workspaces(): BelongsToMany
     {
         return $this->belongsToMany(Workspace::class, 'workspace_user')
-            ->withPivot(['role', 'joined_at']);
+            ->wherePivotNull('suspended_at')->wherePivotNull('removed_at')->withPivot(['role', 'joined_at']);
     }
 }

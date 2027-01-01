@@ -56,6 +56,8 @@ class TokenService
 
         return DB::transaction(function () use ($user, $sessionStartedAt) {
 
+            $user = User::lockForUpdate()->findOrFail($user->id);
+            abort_if($user->suspended_at || $user->isSuperAdmin(), 401);
             $accessToken = $user->createToken('auth_token', ['*'], now()->addMinutes($this->accessTokenExpirationInMinutes))->plainTextToken;
 
             $refreshToken = Str::random(64);

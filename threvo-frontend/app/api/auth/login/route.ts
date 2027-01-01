@@ -2,6 +2,9 @@ import { cookies } from 'next/headers'
 import { API_ROUTES } from '@/lib/api'
 
 export async function POST(request: Request) {
+    if (request.headers.get("sec-fetch-site") === "cross-site" || !request.headers.get("content-type")?.startsWith("application/json")) {
+        return Response.json({}, { status: 403 })
+    }
     const body = await request.json()
 
     let backendRes: Response
@@ -22,11 +25,15 @@ export async function POST(request: Request) {
         return Response.json(data, { status: backendRes.status })
     }
 
+    if (backendRes.status === 202 && data?.data?.mfa_required) {
+        return Response.json({ mfa_required: true }, { status: 202, headers: { "Cache-Control": "no-store" } })
+    }
+    const admin = data?.data?.user?.role === "super_admin"
     const accessToken: string | undefined = data?.data?.access_token;
     const refreshToken: string | undefined = data?.data?.refresh_token;
 
-    if (!accessToken || !refreshToken) {
-        console.error('[login route] unexpected response shape:', JSON.stringify(data))
+    if (!accessToken || (!admin && !refreshToken)) {
+        console.error('[login route] unexpected response shape')
         return Response.json({ message: 'Login failed: malformed token response' }, { status: 502 })
     }
 
@@ -37,13 +44,14 @@ export async function POST(request: Request) {
         {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
+            sameSite: admin ? 'strict' : 'lax',
             path: '/',
             maxAge: data.data.access_expires_in,
         }
     )
 
-    cookieStore.set(
+    if (admin) cookieStore.delete('refresh_token')
+    else if (refreshToken) cookieStore.set(
         'refresh_token',
         refreshToken,
         {

@@ -76,11 +76,12 @@ class AuthService
      */
     public function attemptLogin(array $validatedData): ?User
     {
-        if (! Auth::attempt($validatedData)) {
+        // Validate without establishing a session before MFA.
+        if (! Auth::guard('web')->validate(collect($validatedData)->only(['email', 'password'])->all())) {
             return null;
         }
 
-        $user = Auth::user();
+        $user = Auth::guard('web')->getLastAttempted();
 
         return $user;
     }
