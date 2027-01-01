@@ -84,7 +84,6 @@ export default function EditWorkspaceDialog({ workspace }: EditWorkspaceDialogPr
         setShowPopup(true);
     }
 
-    // Stable, because `Dialog` re-runs its focus effect whenever `onClose` changes identity.
     const closePopup = useCallback(() => {
         setShowPopup(false);
         setErrors({});
@@ -127,6 +126,7 @@ export default function EditWorkspaceDialog({ workspace }: EditWorkspaceDialogPr
 
     const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        if (loading) return;
         setLoading(true);
         setErrors({});
         setSubmitError('');
@@ -178,6 +178,7 @@ export default function EditWorkspaceDialog({ workspace }: EditWorkspaceDialogPr
 
             <Dialog
                 open={showPopup}
+                busy={loading}
                 onClose={closePopup}
                 title="Edit workspace"
                 description="Members see these details. Documents and membership are unaffected."

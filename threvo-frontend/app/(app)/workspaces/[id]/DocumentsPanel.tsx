@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
+import DocumentReader from "@/components/DocumentReader";
+import DeleteConfirmation from "@/components/ui/DeleteConfirmation";
 import Alert from "@/components/ui/Alert";
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
@@ -33,13 +35,14 @@ export default function DocumentsPanel({ workspace, initialDocuments }: { worksp
     const fileInput = useRef<HTMLInputElement>(null);
 
     const [documents, setDocuments] = useState<WorkspaceDocument[]>(initialDocuments);
+    const [preview, setPreview] = useState<WorkspaceDocument | null>(null);
     const [uploading, setUploading] = useState(false);
-    const [deletingId, setDeletingId] = useState<number | null>(null);
+    const [pendingDelete, setPendingDelete] = useState<WorkspaceDocument | null>(null);
     const [updatingId, setUpdatingId] = useState<number | null>(null);
     const [uploadAudience, setUploadAudience] = useState<DocumentAudience>("everyone");
     const [error, setError] = useState("");
 
-    const canManage = workspace.is_owner;
+    const canManage = workspace.is_owner || workspace.company_admin;
     const inFlight = documents.some((d) => d.status === "pending" || d.status === "processing");
     const readyCount = documents.filter((d) => d.status === "ready").length;
 
@@ -115,57 +118,46 @@ export default function DocumentsPanel({ workspace, initialDocuments }: { worksp
     };
 
     const handleDelete = async (document: WorkspaceDocument) => {
-        if (!window.confirm(`Delete “${document.filename}”? Answers will stop citing it.`)) {
-            return;
-        }
-
         setError("");
-        setDeletingId(document.id);
-
-        try {
-            await axios.delete(`/api/workspaces/${workspace.id}/documents/${document.id}`);
-            setDocuments((current) => current.filter((d) => d.id !== document.id));
-            router.refresh();
-        } catch {
-            setError(`Could not delete “${document.filename}”.`);
-        } finally {
-            setDeletingId(null);
-        }
+        await axios.delete(`/api/workspaces/${workspace.id}/documents/${document.id}`);
+        setDocuments((current) => current.filter((d) => d.id !== document.id));
+        router.refresh();
     };
 
     return (
-        <Card as="section" className="px-6 pt-6 pb-7 sm:px-8">
+        <Card as="section" className="p-4 sm:p-7">
             <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <p className="eyebrow">
-                        <span className="text-brand-ink">03 · </span>Documents
-                    </p>
-                    <h2 className="mt-2 font-serif text-2xl leading-tight font-semibold tracking-tight text-ink">Source documents</h2>
-                    <p className="mt-1.5 font-mono text-[0.6875rem] tracking-[0.12em] text-muted uppercase">
-                        {readyCount} indexed · PDF, TXT or MD · max 10 MB
+                    <h2 className="text-xl font-semibold tracking-tight text-ink">Source documents</h2>
+                    <p className="mt-1.5 text-sm text-muted">
+                        {readyCount} ready{canManage && " · PDF, TXT or MD · Up to 10 MB"}
                     </p>
                 </div>
 
                 {canManage && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {workspace.is_owner ? <>
                         <label className="sr-only" htmlFor="upload-audience">Who can see the next upload</label>
                         <select
                             id="upload-audience"
                             value={uploadAudience}
                             onChange={(e) => setUploadAudience(e.target.value === "owners" ? "owners" : "everyone")}
-                            className="h-9 rounded-control border border-hairline bg-surface px-2 text-sm text-ink"
+                            className="field-frame min-h-11 rounded-control px-3 text-base text-ink"
                         >
                             <option value="everyone">Everyone</option>
                             <option value="owners">Owners only</option>
-                        </select>
+                        </select></> : <span className="text-xs text-muted">Shared with everyone</span>}
                         <input ref={fileInput} type="file" accept={ACCEPT} onChange={handleFile} className="sr-only" tabIndex={-1} aria-hidden="true" />
-                        <Button variant="secondary" loading={uploading} onClick={() => fileInput.current?.click()}>
+                        <Button className="min-h-11" loading={uploading} onClick={() => fileInput.current?.click()}>
                             <Icon name="upload" className="size-4" />
-                            {uploading ? "Uploading…" : "Upload document"}
+                            {uploading ? "Uploading…" : "Upload"}
                         </Button>
                     </div>
                 )}
             </div>
+
+            {preview && <DocumentReader workspaceId={workspace.id} documentId={preview.id}
+                filename={preview.filename} onClose={() => setPreview(null)} />}
 
             {error && (
                 <div className="mt-5">
@@ -178,8 +170,8 @@ export default function DocumentsPanel({ workspace, initialDocuments }: { worksp
                     <EmptyState icon="upload" title="No documents yet">
                         <p>
                             {canManage
-                                ? `Upload ${workspace.name}'s HR handbook, IT and security policy, or leave and benefits docs. Everyone in this workspace can then ask questions against them.`
-                                : `Once your workspace owner uploads ${workspace.name}'s policies, you'll be able to ask questions against them.`}
+                                ? "Choose who can access the document, then upload a handbook or policy. Once it’s ready, people with access can ask questions."
+                                : "Ask the workspace owner to add a policy."}
                         </p>
                     </EmptyState>
                 </div>
@@ -191,7 +183,10 @@ export default function DocumentsPanel({ workspace, initialDocuments }: { worksp
 
                             <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <span className="truncate font-medium text-ink" title={document.filename}>{document.filename}</span>
+                                    {document.mime_type === "application/pdf" ? (
+                                        <button className="truncate font-medium text-brand-ink hover:underline" title={document.filename}
+                                            onClick={() => setPreview(document)}>{document.filename}</button>
+                                    ) : <span className="truncate font-medium text-ink" title={document.filename}>{document.filename}</span>}
                                     <Badge tone={STATUS[document.status].tone}>{STATUS[document.status].label}</Badge>
                                     {document.audience === "owners" && <Badge tone="muted">Owners only</Badge>}
                                 </div>
@@ -206,7 +201,7 @@ export default function DocumentsPanel({ workspace, initialDocuments }: { worksp
                                 )}
                             </div>
 
-                            {canManage && (
+                            {workspace.is_owner && (
                                 <Button
                                     variant="ghost"
                                     size="sm"
@@ -224,8 +219,7 @@ export default function DocumentsPanel({ workspace, initialDocuments }: { worksp
                                     variant="ghost"
                                     size="sm"
                                     aria-label={`Delete ${document.filename}`}
-                                    loading={deletingId === document.id}
-                                    onClick={() => handleDelete(document)}
+                                    onClick={() => setPendingDelete(document)}
                                 >
                                     <Icon name="trash" className="size-3.5" />
                                 </Button>
@@ -233,6 +227,14 @@ export default function DocumentsPanel({ workspace, initialDocuments }: { worksp
                         </li>
                     ))}
                 </ul>
+            )}
+            {canManage && pendingDelete && (
+                <DeleteConfirmation
+                    kind="document"
+                    name={pendingDelete.filename}
+                    onClose={() => setPendingDelete(null)}
+                    onDelete={() => handleDelete(pendingDelete)}
+                />
             )}
         </Card>
     );

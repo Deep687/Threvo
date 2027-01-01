@@ -7,14 +7,19 @@ import { Button, linkClass } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import Badge from "@/components/ui/Badge";
-import Banner from "@/components/ui/Banner";
 import { useWorkspaces } from "@/components/WorkspacesContext";
-import Link from "next/link";
+import { PaletteSettings } from "@/components/AppearanceControls";
+import Link from "@/components/AppLink";
 import TextField from "@/components/ui/TextField";
+import WorkspaceAvatar from "@/components/WorkspaceAvatar";
 import UserAvatar from "@/components/ui/UserAvatar";
 import { useAppDispatch, useAppSelector } from "@/lib/hooks";
 import { setUser } from "@/lib/features/userSlice";
 import { assetUrl } from "@/lib/api";
+
+/** Mirrors `UpdateProfileRequest`: `avatar => image|max:2048` (kilobytes). */
+const AVATAR_MAX_BYTES = 2048 * 1024;
+const AVATAR_ACCEPTED = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 /** Your own profile: a read view, and an edit form for name and avatar. */
 export default function ProfilePage() {
@@ -30,6 +35,7 @@ export default function ProfilePage() {
     );
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
+    const [avatarError, setAvatarError] = useState("");
 
     if (!user) {
         return null;
@@ -41,10 +47,27 @@ export default function ProfilePage() {
 
     const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) {
-            setAvatar(file);
-            setAvatarPreviewUrl(URL.createObjectURL(file));
+        if (!file) {
+            return;
         }
+
+        const problem = !AVATAR_ACCEPTED.includes(file.type)
+            ? "Choose a JPG, PNG, WebP or GIF image."
+            : file.size > AVATAR_MAX_BYTES
+                ? "That image is larger than 2 MB."
+                : "";
+
+        setAvatarError(problem);
+
+        if (problem) {
+            e.target.value = "";
+            setAvatar(null);
+            setAvatarPreviewUrl(user.avatar ? assetUrl(user.avatar) : null);
+            return;
+        }
+
+        setAvatar(file);
+        setAvatarPreviewUrl(URL.createObjectURL(file));
     };
 
     // Seeds the form from the store when editing starts: `useState` above ran before the user
@@ -54,6 +77,7 @@ export default function ProfilePage() {
         setAvatar(null);
         setAvatarPreviewUrl(user.avatar ? assetUrl(user.avatar) : null);
         setError("");
+        setAvatarError("");
         setEditing(true);
     };
 
@@ -63,6 +87,7 @@ export default function ProfilePage() {
         setAvatar(null);
         setAvatarPreviewUrl(user.avatar ? assetUrl(user.avatar) : null);
         setError("");
+        setAvatarError("");
     };
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -110,10 +135,11 @@ export default function ProfilePage() {
                                 </span>
                             }
                             file={avatar}
-                            accept="image/*"
+                            accept={AVATAR_ACCEPTED.join(",")}
                             onChange={handleAvatarChange}
                             chooseLabel={avatarPreviewUrl ? "Change image" : "Choose image"}
-                            hint="A square image works best."
+                            hint="JPG, PNG, WebP or GIF · up to 2 MB. Square works best."
+                            error={avatarError}
                         />
 
                         <TextField
@@ -142,70 +168,57 @@ export default function ProfilePage() {
 
     return (
         <div className="flex flex-col gap-8">
-            <Card stacked className="overflow-hidden motion-safe:animate-ink-fast">
-                <Banner className="h-28" initial={user.name} />
-
-                <div className="relative px-6 pb-7 sm:px-8">
-                    <div className="-mt-11 flex flex-wrap items-end justify-between gap-4">
-                        <span className="rounded-full bg-surface p-1.5 ring-1 ring-hairline">
-                            <UserAvatar name={user.name} avatar={user.avatar} size="lg" />
-                        </span>
-
-                        <Button variant="secondary" onClick={startEditing}>
-                            <Icon name="edit" className="size-4" />
-                            Edit profile
-                        </Button>
+            <h1 className="text-3xl font-semibold tracking-tight">Account settings</h1>
+            <Card className="p-5 sm:p-7">
+                <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+                    <UserAvatar name={user.name} avatar={user.avatar} size="lg" />
+                    <div className="min-w-0 flex-1 basis-40">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="text-2xl font-semibold tracking-tight wrap-anywhere">{user.name}</h2>
+                            {user.email_verified_at ? (
+                                <Badge tone="success"><Icon name="check" className="size-3" />Verified</Badge>
+                            ) : (
+                                <Badge tone="accent">Unverified</Badge>
+                            )}
+                        </div>
+                        <p className="mt-1 text-sm text-muted wrap-anywhere">{user.email}</p>
                     </div>
-
-                    <p className="eyebrow mt-5">
-                        <span className="text-brand-ink">01 · </span>Profile
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-3">
-                        <h1 className="font-serif text-4xl leading-[1.05] font-semibold tracking-tight text-ink sm:text-[2.75rem]">{user.name}</h1>
-                        {user.email_verified_at ? (
-                            <Badge tone="success"><Icon name="check" className="size-3" />Verified</Badge>
-                        ) : (
-                            <Badge tone="accent">Unverified</Badge>
-                        )}
-                    </div>
-                    <p className="mt-2 font-serif text-lg break-all text-muted italic">{user.email}</p>
-
-                    <div aria-hidden="true" className="rule-double mt-6" />
-
-                    <dl className="mt-4 grid gap-x-10 gap-y-2 font-mono text-xs tracking-[0.08em] uppercase sm:grid-cols-3">
-                        <Stat label="Workspaces" value={String(workspaces.length)} />
-                        <Stat label="You own" value={String(owned)} />
-                        <Stat label="Member since" value={memberSince ?? "—"} />
-                    </dl>
+                    <Button variant="secondary" onClick={startEditing}>
+                        <Icon name="edit" className="size-4" />
+                        Edit profile
+                    </Button>
                 </div>
+                <dl className="mt-6 grid gap-4 border-t border-hairline pt-5 text-sm sm:grid-cols-3">
+                    <Stat label="Workspaces" value={String(workspaces.length)} />
+                    <Stat label="Owned by you" value={String(owned)} />
+                    {memberSince && <Stat label="Member since" value={memberSince} />}
+                </dl>
             </Card>
 
             <div className="grid items-start gap-8 lg:grid-cols-5">
                 <Card as="section" className="px-6 pt-6 pb-7 lg:col-span-3">
                     <div className="flex items-end justify-between gap-3">
                         <div>
-                            <p className="eyebrow"><span className="text-brand-ink">02 · </span>Index</p>
-                            <h2 className="mt-1.5 font-serif text-2xl font-semibold text-ink">Your workspaces</h2>
+                            <h2 className="text-lg font-semibold tracking-tight text-ink">Your workspaces</h2>
                         </div>
                         <Link href="/workspaces" className={`text-sm ${linkClass}`}>View all</Link>
                     </div>
 
-                    <div aria-hidden="true" className="mt-3 border-t border-ink/80" />
+                    <div aria-hidden="true" className="mt-3 border-t border-hairline" />
 
                     {workspaces.length === 0 ? (
-                        <p className="mt-4 font-serif text-muted italic">You aren&apos;t in any workspace yet. Create one, or ask your admin for an invite.</p>
+                        <p className="mt-4 text-sm text-muted">Ask your workspace owner for an invitation to join your team.</p>
                     ) : (
                         <ol className="mt-1">
-                            {workspaces.map((workspace, i) => (
+                            {workspaces.map((workspace) => (
                                 <li key={workspace.id}>
                                     <Link
                                         href={`/workspaces/${workspace.id}`}
-                                        className="group flex items-baseline gap-3 border-b border-hairline py-3 motion-safe:transition-colors hover:text-brand-ink"
+                                        className="group flex items-center gap-3 border-b border-hairline py-3 motion-safe:transition-colors hover:text-brand-ink"
                                     >
-                                        <span className="w-5 shrink-0 font-mono text-[0.6875rem] text-muted tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                                        <span className="min-w-0 truncate font-serif text-lg text-ink group-hover:text-brand-ink">{workspace.name}</span>
-                                        <span aria-hidden="true" className="leader" />
-                                        {workspace.is_owner ? <Badge>Owner</Badge> : <Badge tone="muted">Member</Badge>}
+                                        <WorkspaceAvatar avatar={workspace.avatar} name={workspace.name} size="sm" />
+                                        <span className="min-w-0 flex-1 truncate text-sm text-ink group-hover:text-brand-ink">{workspace.name}</span>
+                                        {workspace.is_owner ? <Badge>Owner</Badge> : <Badge tone="muted">{workspace.company_admin ? "Company admin" : "Employee"}</Badge>}
                                     </Link>
                                 </li>
                             ))}
@@ -213,20 +226,10 @@ export default function ProfilePage() {
                     )}
                 </Card>
 
-                <aside aria-label="Notes on privacy" className="lg:col-span-2">
-                    <p className="eyebrow"><span className="text-brand-ink">03 · </span>Notes on privacy</p>
-                    <div aria-hidden="true" className="mt-2 border-t border-ink/80" />
-                    <ol className="mt-4 flex flex-col gap-4 font-serif text-[0.9375rem] leading-relaxed text-muted">
-                        <li className="flex gap-2.5">
-                            <span className="footnote shrink-0">1</span>
-                            Only members of your workspaces see your name and avatar.
-                        </li>
-                        <li className="flex gap-2.5">
-                            <span className="footnote shrink-0">2</span>
-                            Platform admins can&apos;t read your workspaces&apos; documents. Isolation is enforced in the retrieval query, not just the interface.
-                        </li>
-                    </ol>
-                </aside>
+                <Card as="section" className="p-5 lg:col-span-2">
+                    <PaletteSettings />
+                    <p className="mt-3 text-xs text-muted">Your color choice applies to this browser.</p>
+                </Card>
             </div>
         </div>
     );
@@ -234,9 +237,8 @@ export default function ProfilePage() {
 
 function Stat({ label, value }: { label: string; value: string }) {
     return (
-        <div className="flex items-baseline">
+        <div className="flex items-baseline justify-between gap-1 sm:flex-col">
             <dt className="text-muted">{label}</dt>
-            <span aria-hidden="true" className="leader" />
             <dd className="font-semibold text-ink">{value}</dd>
         </div>
     );

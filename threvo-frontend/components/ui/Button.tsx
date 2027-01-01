@@ -5,7 +5,7 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "danger-soft";
 type Size = "sm" | "md" | "lg";
 
 const VARIANTS: Record<Variant, string> = {
-    primary: "bg-brand text-on-brand shadow-[inset_0_-2px_0_rgb(0_0_0/0.18)] hover:bg-brand-strong",
+    primary: "bg-brand text-on-brand hover:bg-brand-strong",
     secondary: "border border-control bg-surface text-ink hover:border-ink hover:bg-surface-muted",
     ghost: "text-muted hover:bg-surface-muted hover:text-ink",
     danger: "bg-danger text-on-danger shadow-[inset_0_-2px_0_rgb(0_0_0/0.2)] hover:bg-danger-strong",
@@ -13,9 +13,9 @@ const VARIANTS: Record<Variant, string> = {
 };
 
 const SIZES: Record<Size, string> = {
-    sm: "px-2.5 py-1.5 text-xs gap-1.5",
+    sm: "min-h-9 px-2.5 py-1.5 text-xs gap-1.5",
     md: "px-4 py-2.5 text-sm gap-2",
-    lg: "px-5 py-3 text-sm gap-2",
+    lg: "min-h-12 px-6 py-3 text-base gap-3",
 };
 
 /** Shared by `Button` and `ButtonLink`, and usable on its own for one-off elements. */

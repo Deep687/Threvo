@@ -3,7 +3,7 @@ import Icon from "@/components/ui/Icon";
 
 type WorkspaceAvatarProps = {
     avatar: string | null;
-    /** When given, the fallback is a serif monogram of it; otherwise the building mark. */
+    /** When given, the fallback is a monogram of it; otherwise the building mark. */
     name?: string;
     /** `sm` for the sidebar, `md` for list rows, `lg` for the detail header. */
     size?: "sm" | "md" | "lg";
@@ -30,7 +30,7 @@ export default function WorkspaceAvatar({ avatar, name, size = "md" }: Workspace
     }
 
     return (
-        <span aria-hidden="true" className={`${box} inline-flex shrink-0 items-center justify-center bg-brand font-serif leading-none font-semibold text-on-brand italic`}>
+        <span aria-hidden="true" className={`${box} inline-flex shrink-0 items-center justify-center bg-brand leading-none font-semibold text-on-brand`}>
             {name ? name.charAt(0).toUpperCase() : <Icon name="workspace" className={icon} />}
         </span>
     );

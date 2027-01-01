@@ -17,7 +17,10 @@ export default function AppShell({ children, workspaces }: AppShellProps) {
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
     // The chat page fills the viewport edge to edge with its composer pinned to the bottom, so it
     // opts out of the reading-width column and the footer.
-    const fullBleed = /^\/workspaces\/[^/]+\/chat$/.test(usePathname());
+    const fullBleed = /^\/workspaces\/[^/]+(?:\/chat)?$/.test(usePathname());
+    if (fullBleed) {
+        return <WorkspacesContext.Provider value={workspaces}>{children}</WorkspacesContext.Provider>;
+    }
 
     return (
         <WorkspacesContext.Provider value={workspaces}>
@@ -31,8 +34,6 @@ export default function AppShell({ children, workspaces }: AppShellProps) {
 
             <Navbar onMenuClick={() => setMobileNavOpen(true)} />
 
-            {/* Sidebar flush to the edge; content centred in what's left, 6xl so the workspace
-                page fits main + members rail without squeezing Ask under ~540px. */}
             <div className="flex grow">
                 <Sidebar
                     workspaces={workspaces}
@@ -41,19 +42,12 @@ export default function AppShell({ children, workspaces }: AppShellProps) {
                 />
 
                 <div className="flex min-w-0 flex-1 flex-col">
-                    {fullBleed ? (
-                        <main id="main-content" className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col">
-                            {children}
-                        </main>
-                    ) : (
-                        <>
-                            <main id="main-content" className="mx-auto w-full max-w-6xl grow scroll-mt-20 px-4 py-8 sm:px-8 sm:py-10">
-                                {children}
-                            </main>
+                    <main id="main-content" className="mx-auto w-full max-w-6xl grow scroll-mt-20 px-4 py-8 sm:px-8 sm:py-10">
+                        {children}
+                    </main>
 
-                            <Footer />
-                        </>
-                    )}
+                    <Footer />
+
                 </div>
             </div>
         </div>

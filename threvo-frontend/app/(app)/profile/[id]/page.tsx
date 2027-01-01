@@ -1,7 +1,6 @@
-"use client"
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
-import axios from "axios";
+import { API_ROUTES } from "@/lib/api";
+import { fetchFromBackend } from "@/lib/serverFetch";
+import type { ApiResponse } from "@/lib/types";
 import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
 import Banner from "@/components/ui/Banner";
@@ -16,53 +15,14 @@ type PublicUser = {
 };
 
 /** Another user's public profile: only name, avatar and join date are exposed. */
-export default function PublicProfilePage() {
-    const { id } = useParams<{ id: string }>();
+export default async function PublicProfilePage({ params }: { params: Promise<{ id: string }> }) {
+    const { id } = await params;
+    const response = await fetchFromBackend<ApiResponse<PublicUser>>(
+        `${API_ROUTES.users}/${encodeURIComponent(id)}`
+    );
+    const user = response?.data;
 
-    const [user, setUser] = useState<PublicUser | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [notFound, setNotFound] = useState(false);
-
-    useEffect(() => {
-        const fetchUser = async () => {
-            setLoading(true);
-            setNotFound(false);
-
-            try {
-                const response = await axios.get(`/api/users/${id}`);
-                setUser(response.data.data);
-            } catch (error) {
-                if (axios.isAxiosError(error) && error.response?.status === 404) {
-                    setNotFound(true);
-                } else {
-                    console.error(error);
-                }
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchUser();
-    }, [id]);
-
-    if (loading) {
-        return (
-            <div className="mx-auto max-w-lg" aria-busy="true">
-                <Card className="overflow-hidden">
-                    <span className="sr-only">Loading profile…</span>
-                    <div className="ruled h-24 border-b border-hairline" />
-                    <div className="px-7 pb-8">
-                        <div className="-mt-10 size-20 rounded-full bg-surface-muted ring-4 ring-surface motion-safe:animate-pulse" />
-                        <div className="mt-5 h-3 w-20 rounded-[0.2rem] bg-surface-muted motion-safe:animate-pulse" />
-                        <div className="mt-3 h-8 w-52 rounded-[0.2rem] bg-surface-muted motion-safe:animate-pulse" />
-                        <div className="mt-6 h-3 w-full rounded-[0.2rem] bg-surface-muted motion-safe:animate-pulse" />
-                    </div>
-                </Card>
-            </div>
-        );
-    }
-
-    if (notFound || !user) {
+    if (!user) {
         return (
             <div className="mx-auto max-w-lg">
                 <EmptyState
@@ -80,7 +40,7 @@ export default function PublicProfilePage() {
 
     return (
         <div className="mx-auto max-w-xl">
-            <Card stacked className="overflow-hidden motion-safe:animate-ink-fast">
+            <Card stacked className="overflow-hidden">
                 <Banner className="h-24" initial={user.name} />
 
                 <div className="relative px-7 pb-8">

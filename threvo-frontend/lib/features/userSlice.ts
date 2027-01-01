@@ -1,7 +1,7 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 // The shape coming from your API
-interface User {
+export interface User {
   id: number;
   name: string;
   email: string;

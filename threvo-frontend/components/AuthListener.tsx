@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import { subscribeToAuthChanges } from "@/lib/authChannel";
-import { store } from "@/lib/store";
+import { useStore } from "react-redux";
+import type { RootState } from "@/lib/store";
 
 /**
  * Resets this tab when another one changes who is logged in.
@@ -12,6 +13,7 @@ import { store } from "@/lib/store";
  * back up on every user change, for a value only needed when a message actually arrives.
  */
 export default function AuthListener() {
+    const store = useStore<RootState>();
     useEffect(() => {
         return subscribeToAuthChanges((message) => {
             const currentId = store.getState().user.data?.id ?? null;
@@ -25,7 +27,7 @@ export default function AuthListener() {
             // leaves the Redux store standing, so the stale user would survive the "fix".
             window.location.reload();
         });
-    }, []);
+    }, [store]);
 
     return null;
 }

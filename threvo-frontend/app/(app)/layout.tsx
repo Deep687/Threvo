@@ -1,4 +1,7 @@
+import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { ChatDrafts } from "@/components/ChatDrafts";
+import { AppNavigation } from "@/components/AppLink";
 import AppShell from "@/components/AppShell";
 import { API_ROUTES } from "@/lib/api";
 import { fetchFromBackend } from "@/lib/serverFetch";
@@ -15,9 +18,18 @@ import type { ApiResponse, Workspace } from "@/lib/types";
  * The cost is one small query on every page under `(app)`, which the sidebar renders on anyway.
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const response = await fetchFromBackend<ApiResponse<Workspace[]>>(
-    API_ROUTES.workspaces.base
-  );
+  const [session, response] = await Promise.all([
+    fetchFromBackend<ApiResponse<{user: { role: string }}>>(API_ROUTES.auth.me),
+    fetchFromBackend<ApiResponse<Workspace[]>>(API_ROUTES.workspaces.base),
+  ]);
+  if (!session?.data?.user) redirect("/login");
+  if (session.data.user.role === "super_admin") redirect("/admin");
 
-  return <AppShell workspaces={response?.data ?? []}>{children}</AppShell>;
+  return (
+    <ChatDrafts>
+      <AppNavigation>
+        <AppShell workspaces={response?.data ?? []}>{children}</AppShell>
+      </AppNavigation>
+    </ChatDrafts>
+  );
 }
