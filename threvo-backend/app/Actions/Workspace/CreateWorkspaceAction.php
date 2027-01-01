@@ -23,7 +23,7 @@ class CreateWorkspaceAction
     public function handle(array $data, int $ownerId, ?UploadedFile $avatar = null): Workspace
     {
         if ($avatar) {
-            $data['avatar'] = $avatar->store('avatars', 'public');
+            $data['avatar'] = $avatar->store('avatars', config('filesystems.avatars'));
         }
 
         $workspace = Workspace::create(array_merge($data, ['owner_id' => $ownerId]));

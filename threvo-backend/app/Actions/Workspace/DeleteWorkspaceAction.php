@@ -17,6 +17,7 @@ class DeleteWorkspaceAction
     {
         $workspace->delete();
 
-        Storage::disk('local')->deleteDirectory("documents/{$workspace->id}");
+        // Reported, not thrown: the workspace is already gone, so the request did succeed.
+        rescue(fn () => Storage::disk(config('filesystems.documents'))->deleteDirectory("documents/{$workspace->id}"));
     }
 }

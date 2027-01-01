@@ -20,10 +20,17 @@ class DocumentTextExtractor
      */
     public function extract(Document $document): array
     {
-        $contents = Storage::disk('local')->get($document->path);
+        $disk = Storage::disk(config('filesystems.documents'));
+
+        // Checked first so a storage outage throws and retries instead of reading as a missing file.
+        if (! $disk->exists($document->path)) {
+            throw new DocumentProcessingException('The uploaded file is missing. Upload it again.');
+        }
+
+        $contents = $disk->get($document->path);
 
         if ($contents === null) {
-            throw new DocumentProcessingException('The uploaded file is missing. Upload it again.');
+            throw new DocumentProcessingException('The uploaded file could not be read. Upload it again.');
         }
 
         $pages = $document->mime_type === 'application/pdf'

@@ -9,18 +9,18 @@ use Illuminate\Support\Facades\Storage;
 class UpdateProfileAction
 {
     /**
-     * @param User $user
-     * @param array $data
-     * @param UploadedFile|null $avatar
+     * @param  User  $user
+     * @param  array  $data
+     * @param  UploadedFile|null  $avatar
      * @return User
      */
     public function handle(User $user, array $data, ?UploadedFile $avatar = null): User
     {
         if ($avatar) {
             if ($user->avatar) {
-                Storage::disk('public')->delete($user->avatar);
+                Storage::disk(config('filesystems.avatars'))->delete($user->avatar);
             }
-            $data['avatar'] = $avatar->store('avatars', 'public');
+            $data['avatar'] = $avatar->store('avatars', config('filesystems.avatars'));
         }
 
         $user->update($data);

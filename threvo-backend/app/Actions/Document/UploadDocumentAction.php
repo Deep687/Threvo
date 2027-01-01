@@ -16,7 +16,7 @@ class UploadDocumentAction
     /**
      * Store the file privately and queue it for embedding.
      *
-     * Files go to the private `local` disk under a random name: the client's filename is display
+     * Files go to the private documents disk under a random name: the client's filename is display
      * text only, never a path. The job is dispatched after commit so a worker can't race the insert.
      *
      * @param  Workspace  $workspace
@@ -27,7 +27,7 @@ class UploadDocumentAction
      */
     public function handle(Workspace $workspace, User $uploader, UploadedFile $file, DocumentAudience $audience = DocumentAudience::Everyone): Document
     {
-        $path = $file->store("documents/{$workspace->id}", 'local');
+        $path = $file->store("documents/{$workspace->id}", config('filesystems.documents'));
 
         try {
             $document = $workspace->documents()->create([
@@ -38,7 +38,7 @@ class UploadDocumentAction
                 'audience' => $audience,
             ]);
         } catch (Throwable $e) {
-            Storage::disk('local')->delete($path);
+            rescue(fn () => Storage::disk(config('filesystems.documents'))->delete($path));
 
             throw $e;
         }
