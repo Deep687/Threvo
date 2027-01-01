@@ -24,6 +24,10 @@ class FakeAiProvider implements ChatProvider, EmbeddingProvider
 
     public ?int $failChatAfter = null;
 
+    public ?array $retryReply = null;
+
+    public string $verdict = 'PASS';
+
     public int $chatCalls = 0;
 
     /** @var list<array{system: string, prompt: string}> */
@@ -63,10 +67,17 @@ class FakeAiProvider implements ChatProvider, EmbeddingProvider
             return yield from $this->rewrite($prompt);
         }
 
+        if (str_starts_with($system, 'Verify policy evidence.')) {
+            yield $this->verdict;
+
+            return new ChatUsage;
+        }
+
         $this->chatCalls++;
         $this->prompts[] = ['system' => $system, 'prompt' => $prompt];
 
-        foreach ($this->reply as $i => $part) {
+        $reply = $this->chatCalls === 2 ? ($this->retryReply ?? $this->reply) : $this->reply;
+        foreach ($reply as $i => $part) {
             if ($this->failChatAfter === $i) {
                 throw new AiProviderException('Fake provider timed out.');
             }

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Ai\ChatProvider;
 use App\Services\Ai\EmbeddingProvider;
+use App\Services\RagService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -95,13 +96,56 @@ class ConversationTest extends TestCase
         $this->assertSame('How much sick leave do I get?', $conversation->messages->last()->search_query);
     }
 
+    public function test_a_challenge_rechecks_the_last_search_instead_of_rewriting_the_refusal(): void
+    {
+        $this->chunk('Casual leave is 8 days per year.');
+        $this->events($this->ask('How many casual leaves do I get?'));
+        $id = Conversation::sole()->id;
+        $total = 'What is my total leave per year across all categories?';
+        $this->ai->rewriteTo = $total;
+        $this->ai->reply = [RagService::DONT_KNOW];
+        $this->events($this->ask('how many total leaves per year ?', $id));
+
+        $this->ai->rewriteTo = "Really, you don't know?";
+        $this->events($this->ask('really ?', $id));
+
+        $this->assertCount(1, $this->ai->rewrites);
+        $this->assertSame([$total, $total], array_slice($this->ai->queries, 1));
+        $prompt = end($this->ai->prompts);
+        $this->assertStringContainsString('Recheck the original question', $prompt['system']);
+        $this->assertStringContainsString('Show the arithmetic', $prompt['system']);
+        $this->assertStringContainsString("Question: {$total}", $prompt['prompt']);
+        foreach (['Annual leave is 20', 'Casual leave is 8', 'Sick leave is 10'] as $evidence) {
+            $this->assertStringContainsString($evidence, $prompt['prompt']);
+        }
+    }
+
+    public function test_leave_subtotal_and_recheck_use_evidence_across_documents(): void
+    {
+        $this->chunk('Full-time employees receive 17 days of paid annual leave per calendar year.');
+        $this->chunk('Employees receive 6 days of casual leave per year.');
+        $this->chunk('Employees receive 9 days of paid sick leave per year.');
+        $this->ai->reply = [RagService::DONT_KNOW];
+        $this->events($this->ask('How many casual leaves do I get?'));
+        $id = Conversation::sole()->id;
+        $this->ai->rewriteTo = 'What is the total leave allowance per year?';
+        foreach (['how many total leaves per year ?', 'really ?'] as $question) {
+            $events = $this->events($this->ask($question, $id));
+            $this->assertStringContainsString('17 + 6 + 9 = 32', $this->event($events, 'delta')['text']);
+            $this->assertCount(3, $this->event($events, 'done')['cited']);
+        }
+    }
+
     public function test_the_rewriter_sees_only_the_latest_exchanges_oldest_first(): void
     {
         $conversation = Conversation::factory()->for($this->workspace)->for($this->member)->create();
 
         foreach (range(1, 5) as $i) {
             ConversationMessage::factory()->for($conversation)->create(['content' => "Question {$i}"]);
-            ConversationMessage::factory()->for($conversation)->assistant("Answer {$i}")->create();
+            $message = ConversationMessage::factory()->for($conversation)->assistant("Answer {$i}")->create();
+            $source = $message->sources[0];
+            $source['document_id'] = $this->workspace->documents()->firstOrFail()->id;
+            $message->update(['sources' => [$source]]);
         }
 
         $this->events($this->ask('and that?', $conversation->id));
@@ -181,7 +225,10 @@ class ConversationTest extends TestCase
         $older = Conversation::factory()->for($this->workspace)->for($this->member)->create(['updated_at' => now()->subDay()]);
         $newer = Conversation::factory()->for($this->workspace)->for($this->member)->create();
         ConversationMessage::factory()->for($newer)->create(['content' => 'How much leave?']);
-        ConversationMessage::factory()->for($newer)->assistant()->create();
+        $message = ConversationMessage::factory()->for($newer)->assistant()->create();
+        $source = $message->sources[0];
+        $source['document_id'] = $this->workspace->documents()->firstOrFail()->id;
+        $message->update(['sources' => [$source]]);
         Conversation::factory()->for($this->workspace)->for($this->owner)->create();
 
         Sanctum::actingAs($this->member);

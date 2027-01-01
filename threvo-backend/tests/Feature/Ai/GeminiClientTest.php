@@ -6,6 +6,7 @@ use App\Services\Ai\AiProviderException;
 use App\Services\Ai\GeminiClient;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class GeminiClientTest extends TestCase
@@ -87,7 +88,7 @@ class GeminiClientTest extends TestCase
     {
         $sse = implode("\n\n", [
             'data: '.json_encode(['candidates' => [['content' => ['parts' => [['text' => 'Annual leave ']]]]]]),
-            'data: '.json_encode(['candidates' => [['content' => ['parts' => [['text' => 'is 20 days [1].']]]]], 'usageMetadata' => ['promptTokenCount' => 42, 'candidatesTokenCount' => 7]]),
+            'data: '.json_encode(['candidates' => [['finishReason' => 'STOP', 'content' => ['parts' => [['text' => 'is 20 days [1].']]]]], 'usageMetadata' => ['promptTokenCount' => 42, 'candidatesTokenCount' => 7]]),
         ])."\n\n";
 
         Http::fake(['*' => Http::response($sse, 200, ['Content-Type' => 'text/event-stream'])]);
@@ -101,6 +102,54 @@ class GeminiClientTest extends TestCase
 
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), ':streamGenerateContent?alt=sse')
             && $request['systemInstruction']['parts'][0]['text'] === 'system');
+    }
+
+    public function test_generation_retries_transient_errors_before_reading_the_stream(): void
+    {
+        Http::fakeSequence()->push([], 503)
+            ->push("data: {\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"parts\":[{\"text\":\"complete\"}]}}]}\n\n");
+        $this->assertSame(['complete'], iterator_to_array($this->client->stream('system', 'prompt')));
+        Http::assertSentCount(2);
+    }
+
+    public function test_long_quota_exhaustion_is_not_retried_in_a_request(): void
+    {
+        Http::fake(['*' => Http::response([], 429, ['Retry-After' => '60'])]);
+        try {
+            iterator_to_array($this->client->stream('system', 'prompt'));
+            $this->fail('Expected a rate limit error.');
+        } catch (AiProviderException $e) {
+            $this->assertSame(429, $e->getCode());
+            Http::assertSentCount(1);
+        }
+    }
+
+    public static function rejectedStreams(): array
+    {
+        return [
+            'safety' => ['{"candidates":[{"finishReason":"SAFETY"}]}'],
+            'blocked prompt' => ['{"promptFeedback":{"blockReason":"SAFETY"}}'],
+            'token limit' => ['{"candidates":[{"finishReason":"MAX_TOKENS","content":{"parts":[{"text":"partial"}]}}]}'],
+            'interrupted' => ['{"candidates":[{"content":{"parts":[{"text":"partial"}]}}]}'],
+            'empty' => ['{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":" "}]}}]}'],
+            'thought only' => ['{"candidates":[{"finishReason":"STOP","content":{"parts":[{"thought":true,"text":"private"}]}}]}'],
+            'malformed' => ['{"candidates":'],
+        ];
+    }
+
+    #[DataProvider('rejectedStreams')]
+    public function test_incomplete_or_blocked_streams_throw(string $payload): void
+    {
+        Http::fake(['*' => Http::response("data: {$payload}\n\n")]);
+        $this->expectException(AiProviderException::class);
+        iterator_to_array($this->client->stream('system', 'prompt'));
+    }
+
+    public function test_a_zero_vector_cannot_be_indexed_for_cosine_search(): void
+    {
+        Http::fake(['*' => Http::response(['embedding' => ['values' => [0, 0, 0]]])]);
+        $this->expectException(AiProviderException::class);
+        $this->client->embedQuery('How much leave?');
     }
 
     public function test_a_missing_key_fails_loudly(): void

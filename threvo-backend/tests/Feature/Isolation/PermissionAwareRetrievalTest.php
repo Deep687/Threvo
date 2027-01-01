@@ -113,6 +113,47 @@ class PermissionAwareRetrievalTest extends TestCase
         $this->assertFalse($this->ask($this->member, 'What are the salary bands?')['done']['answered']);
     }
 
+    public function test_a_restricted_answer_disappears_from_history_and_follow_up_context(): void
+    {
+        $document = $this->chunk('confidential.pdf', 'Salary bands: engineers earn 200k.');
+        $this->ai->reply = ['Engineers earn 200k [1].'];
+        $this->assertTrue($this->ask($this->member, 'Salary bands?')['done']['answered']);
+        $thread = Conversation::sole();
+        $this->changeAudience($document, DocumentAudience::Owners);
+        Sanctum::actingAs($this->member);
+        $this->getJson(route('workspaces.conversations.show', [$this->acme, $thread]))
+            ->assertOk()->assertDontSee('200k')->assertDontSee('confidential.pdf')
+            ->assertJsonPath('data.messages.1.sources', [])
+            ->assertJsonPath('data.messages.1.search_query', null);
+        $this->ask($this->member, 'What about managers?', $thread->id);
+        $this->assertStringNotContainsString('200k', $this->ai->rewrites[0]);
+    }
+
+    public function test_deleted_source_is_not_readable_through_saved_conversation(): void
+    {
+        $document = $this->chunk('leave.pdf', 'Annual leave is 20 days.');
+        $this->assertTrue($this->ask($this->member, 'Annual leave?')['done']['answered']);
+        $document->delete();
+        $this->getJson(route('workspaces.conversations.show', [$this->acme, Conversation::sole()]))
+            ->assertOk()->assertDontSee('20 days')->assertDontSee('leave.pdf');
+    }
+
+    public function test_revoking_access_before_generation_finishes_releases_no_answer(): void
+    {
+        $document = $this->chunk('handbook.pdf', 'Annual leave is 20 days.');
+        $conversation = Conversation::factory()->for($this->acme)->for($this->member)->create();
+        $stream = app(RagService::class)->stream($conversation, 'How much annual leave?');
+        $events = [];
+        foreach ($stream as $event) {
+            $events[] = $event->event;
+            if ($event->event === 'sources') {
+                $this->changeAudience($document, DocumentAudience::Owners);
+            }
+        }
+        $this->assertSame(['conversation', 'sources', 'error'], $events);
+        $this->assertSame(['user'], $conversation->messages()->pluck('role')->all());
+    }
+
     public function test_the_searched_document_count_does_not_reveal_owner_only_documents(): void
     {
         $this->chunk('salary-bands.pdf', 'Salary bands: engineers earn 200k.', DocumentAudience::Owners);

@@ -28,6 +28,8 @@ return [
     |--------------------------------------------------------------------------
     */
 
+    'hybrid' => env('RAG_HYBRID', true),
+
     'top_k' => (int) env('RAG_TOP_K', 6),
 
     'max_question_length' => 1000,
