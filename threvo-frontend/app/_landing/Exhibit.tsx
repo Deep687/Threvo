@@ -1,46 +1,69 @@
-/** Static illustration of a grounded answer, set as a paper exhibit. Not live data. */
+import { useState } from "react";
+import { BrandMark } from "@/components/AppLogo";
+import Icon from "@/components/ui/Icon";
+
+const examples = [
+    {
+        topic: "Time off",
+        question: "How many days of annual leave do I get?",
+        answer: <>You get <strong>20 days of paid annual leave</strong> per calendar year. Up to 5 unused days can roll over into the next year.</>,
+        source: "Employee Handbook.pdf · p. 12",
+        quote: "Employees receive 20 paid days of annual leave each calendar year and may carry forward a maximum of five unused days.",
+    },
+    {
+        topic: "IT security",
+        question: "When do I need to use the VPN?",
+        answer: <>Connect to the <strong>company VPN</strong> before accessing internal systems from outside the office.</>,
+        source: "IT Security Policy.pdf · p. 4",
+        quote: "All off-site access to internal systems requires an active connection to the corporate VPN.",
+    },
+    {
+        topic: "Expenses",
+        question: "Can I expense a standing desk?",
+        answer: <>I couldn’t find a standing desk allowance in this workspace’s documents. Check with HR before making a purchase.</>,
+    },
+];
+
 export default function Exhibit() {
+    const [index, setIndex] = useState(0);
+    const example = examples[index];
     return (
-        <figure aria-label="Example of a cited answer" className="relative rounded-card border border-hairline bg-surface px-6 pt-9 pb-6 shadow-sheet motion-safe:animate-sheet motion-safe:[animation-delay:250ms] sm:px-8">
-            <span aria-hidden="true" className="rule-double absolute inset-x-6 top-3.5 sm:inset-x-8" />
-
-            <div className="flex items-baseline justify-between gap-3">
-                <p className="eyebrow">Exhibit A · Acme workspace</p>
-                <p className="eyebrow hidden sm:block">4 documents</p>
+        <figure className="mx-auto flex w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-hairline bg-surface text-[0.9375rem] shadow-sheet">
+            <figcaption className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-4 sm:px-6">
+                <span className="flex items-center gap-2 font-semibold">
+                    <BrandMark className="size-5 text-brand-ink" /> Ask Threvo
+                </span>
+                <span className="text-xs text-muted">Interactive example</span>
+            </figcaption>
+            <div role="group" aria-label="Example questions" className="flex items-center gap-1 border-b border-hairline p-3 sm:order-last sm:gap-2 sm:border-t sm:border-b-0 sm:px-5">
+                {examples.map(({topic}, i) => (
+                    <button key={topic} type="button" aria-pressed={index === i} onClick={() => setIndex(i)}
+                        className="min-h-10 flex-1 rounded-lg text-xs font-medium text-muted hover:bg-surface-muted aria-pressed:bg-brand/10 aria-pressed:text-brand-ink sm:text-sm">
+                        {topic}
+                    </button>
+                ))}
             </div>
-
-            <p className="mt-5 text-sm text-muted">
-                <span className="eyebrow me-2 text-brand-ink">Q.</span>
-                How many casual leaves do I get?
-            </p>
-
-            <p className="mt-3 font-serif text-xl leading-snug text-ink sm:text-[1.375rem]">
-                <span className="eyebrow me-2 align-middle text-brand-ink">A.</span>
-                You get <strong className="font-semibold">12 casual leaves</strong> per calendar year, credited on 1 January.<span className="footnote">1</span>{" "}
-                Unused casual leave does not carry over.<span className="footnote">2</span>
-            </p>
-
-            <div aria-hidden="true" className="mt-5 w-16 border-t border-ink" />
-            <ol className="mt-3 flex flex-col gap-2 text-xs leading-relaxed text-muted">
-                <li className="flex gap-2">
-                    <span className="font-mono text-brand-ink">1</span>
-                    <span><span className="font-mono">acme-hr-handbook.pdf · p.4</span> — <span className="font-serif italic">“…entitled to twelve (12) days of casual leave per calendar year…”</span></span>
-                </li>
-                <li className="flex gap-2">
-                    <span className="font-mono text-brand-ink">2</span>
-                    <span><span className="font-mono">acme-hr-handbook.pdf · p.5</span> — <span className="font-serif italic">“…casual leave lapses at year end.”</span></span>
-                </li>
-            </ol>
-
-            <div className="mt-6 border-t border-dashed border-control/60 pt-4">
-                <p className="text-sm text-muted">
-                    <span className="eyebrow me-2 text-brand-ink">Q.</span>
-                    What&apos;s Globex&apos;s remote-work stipend?
+            <div aria-live="polite" aria-atomic="true" className="p-4 sm:min-h-80 sm:p-6">
+                <p className="ms-auto w-fit max-w-[94%] rounded-xl rounded-br-sm bg-brand/10 px-4 py-3">
+                    {example.question}
                 </p>
-                <p className="mt-2 font-serif text-lg text-ink italic">
-                    <span className="eyebrow me-2 not-italic text-accent-ink">A.</span>
-                    I don&apos;t know based on Acme&apos;s documents.
-                </p>
+                <div className="mt-6 flex items-start gap-3">
+                    <Icon name="sparkle" className="mt-0.5 size-5 text-brand-ink" />
+                    <div>
+                        <p className="leading-relaxed text-ink [&_strong]:font-semibold">
+                            {example.answer}
+                        </p>
+                        {example.source && (
+                            <details key={index} open className="group mt-4 rounded-lg border border-hairline bg-surface-muted">
+                                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[0.8125rem] font-medium text-brand-ink hover:underline [&::-webkit-details-marker]:hidden">
+                                    <Icon name="document" className="size-4" />{example.source}
+                                    <Icon name="chevron" className="ms-auto size-4 group-open:rotate-180" />
+                                </summary>
+                                <blockquote className="px-3 pb-4 text-sm leading-relaxed text-muted">“{example.quote}”</blockquote>
+                            </details>
+                        )}
+                    </div>
+                </div>
             </div>
         </figure>
     );

@@ -11,6 +11,7 @@ export type Workspace = {
      * not fetched through the membership relation.
      */
     is_owner: boolean;
+    company_admin: boolean;
     created_at: string;
 };
 
@@ -36,6 +37,7 @@ export type WorkspaceMember = {
     name: string;
     email: string;
     is_owner: boolean;
+    role: "owner" | "admin" | "member";
     /** Pivot column `workspace_user.joined_at`, serialised as an ISO timestamp. */
     joined_at: string;
 };

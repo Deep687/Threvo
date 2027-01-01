@@ -9,17 +9,22 @@ export function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, on
     useEffect(() => {
         if (!open) return;
 
-        const handlePointerDown = (event: PointerEvent) => {
+        const handleOutside = (event: Event) => {
             if (ref.current && !ref.current.contains(event.target as Node)) onDismiss();
         };
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape") onDismiss();
+            if (event.key === "Escape") {
+                ref.current?.querySelector<HTMLElement>('[aria-expanded="true"]')?.focus();
+                onDismiss();
+            }
         };
 
-        document.addEventListener("pointerdown", handlePointerDown);
+        document.addEventListener("pointerdown", handleOutside);
+        document.addEventListener("focusin", handleOutside);
         document.addEventListener("keydown", handleKeyDown);
         return () => {
-            document.removeEventListener("pointerdown", handlePointerDown);
+            document.removeEventListener("pointerdown", handleOutside);
+            document.removeEventListener("focusin", handleOutside);
             document.removeEventListener("keydown", handleKeyDown);
         };
     }, [ref, open, onDismiss]);

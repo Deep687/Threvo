@@ -41,6 +41,7 @@ export async function proxyToBackend(
             body,
         });
 
+        if (response.status === 204) return new Response(null, { status: 204 });
         const data = await response.json();
 
         return Response.json(data, { status: response.status });

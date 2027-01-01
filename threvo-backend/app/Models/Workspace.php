@@ -46,8 +46,14 @@ class Workspace extends Model
      */
     public function members(): BelongsToMany
     {
+        return $this->roster()->wherePivotNull('suspended_at')->wherePivotNull('removed_at');
+    }
+
+    /** Administrative history only. Access checks always use members(). */
+    public function roster(): BelongsToMany
+    {
         return $this->belongsToMany(User::class, 'workspace_user')
-            ->withPivot(['role', 'joined_at']);
+            ->withPivot(['role', 'joined_at', 'suspended_at', 'removed_at', 'revision']);
     }
 
     /**
@@ -120,6 +126,10 @@ class Workspace extends Model
      */
     public function roleOf(User $user): WorkspaceRole
     {
-        return $this->owner_id === $user->id ? WorkspaceRole::Owner : WorkspaceRole::Member;
+        if ($this->owner_id === $user->id) {
+            return WorkspaceRole::Owner;
+        }
+
+        return $this->hasMemberWithRole($user, WorkspaceRole::Admin) ? WorkspaceRole::Admin : WorkspaceRole::Member;
     }
 }

@@ -17,6 +17,7 @@ class WorkspaceInvitationResource extends JsonResource
         return [
             'id' => $this->id,
             'workspace_id' => $this->workspace_id,
+            'revision' => $this->revision,
             'email' => $this->email,
             'expires_at' => $this->expires_at,
         ];

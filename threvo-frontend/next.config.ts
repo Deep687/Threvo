@@ -29,6 +29,10 @@ function devOrigins(): string[] {
 }
 
 const nextConfig: NextConfig = {
+    // Include PDF.js compatibility helpers for browsers without typed-array hex APIs.
+    turbopack: {
+        resolveAlias: { "pdfjs-dist": "pdfjs-dist/legacy/build/pdf.mjs" },
+    },
     allowedDevOrigins: devOrigins(),
 };
 

@@ -44,7 +44,7 @@ export default function DeleteWorkspaceDialog({ workspace }: DeleteWorkspaceDial
     const handleDelete = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
-        if (!confirmed) {
+        if (loading || !confirmed) {
             return;
         }
 
@@ -78,6 +78,7 @@ export default function DeleteWorkspaceDialog({ workspace }: DeleteWorkspaceDial
 
             <Dialog
                 open={showPopup}
+                busy={loading}
                 onClose={closePopup}
                 tone="danger"
                 title="Delete workspace"

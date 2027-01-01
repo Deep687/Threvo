@@ -8,10 +8,9 @@ const TONES = {
     danger: "border-danger/45 text-danger-ink",
 };
 
-/** A rubber-stamp label: outlined mono small caps, so status reads by word, not by fill colour. */
 export default function Badge({ tone = "brand", children }: { tone?: keyof typeof TONES; children: ReactNode }) {
     return (
-        <span className={`inline-flex shrink-0 items-center gap-1 rounded-[0.2rem] border px-1.5 py-px font-mono text-[0.625rem] font-semibold tracking-[0.12em] uppercase ${TONES[tone]}`}>
+        <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium ${TONES[tone]}`}>
             {children}
         </span>
     );

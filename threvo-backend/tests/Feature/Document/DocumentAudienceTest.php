@@ -39,6 +39,24 @@ class DocumentAudienceTest extends TestCase
         $this->workspace = Workspace::factory()->ownedBy($this->owner)->withMembers([$this->member])->create();
     }
 
+    public function test_pdf_preview_checks_membership_audience_and_workspace(): void
+    {
+        $pdf = Document::factory()->for($this->workspace)->ready()->create(['mime_type' => 'application/pdf']);
+        Storage::disk('local')->put($pdf->path, '%PDF-test');
+        $url = route('workspaces.documents.preview', [$this->workspace, $pdf]);
+        Sanctum::actingAs($this->member);
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertStreamedContent('%PDF-test');
+
+        $other = Workspace::factory()->ownedBy($this->member)->create();
+        $this->getJson(route('workspaces.documents.preview', [$other, $pdf]))->assertNotFound();
+        $pdf->update(['audience' => DocumentAudience::Owners]);
+        $this->getJson($url)->assertNotFound();
+        Sanctum::actingAs($this->owner);
+        $this->get($url)->assertOk();
+        Sanctum::actingAs(User::factory()->create());
+        $this->getJson($url)->assertForbidden();
+    }
+
     public function test_an_upload_defaults_to_everyone(): void
     {
         Queue::fake();

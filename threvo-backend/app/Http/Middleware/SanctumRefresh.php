@@ -52,7 +52,7 @@ class SanctumRefresh
 
         $user = $token->user;
 
-        if (! $user) {
+        if (! $user || $user->suspended_at || $user->isSuperAdmin()) {
             return response()->json([
                 'message' => 'user not found',
             ], 401);

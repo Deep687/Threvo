@@ -1,5 +1,5 @@
 "use client"
-import { useId, useState, type ChangeEvent, type ReactNode } from "react";
+import { useId, useState, type ChangeEvent, type InvalidEvent, type ReactNode } from "react";
 
 type TextFieldProps = {
     /** Also the key its Laravel validation error arrives under. */
@@ -15,6 +15,7 @@ type TextFieldProps = {
     placeholder?: string;
     autoComplete?: string;
     required?: boolean;
+    readOnly?: boolean;
     autoFocus?: boolean;
     maxLength?: number;
     /** Sits at the end of the label row — a "Forgot password?" link, say. A sibling of the label, so they don't share a click target. */
@@ -35,11 +36,12 @@ export default function TextField({
     onChange,
     type = "text",
     rows,
-    error,
+    error: serverError,
     hint,
     placeholder,
     autoComplete,
     required = false,
+    readOnly = false,
     autoFocus = false,
     maxLength,
     labelAction,
@@ -48,12 +50,32 @@ export default function TextField({
     const id = useId();
     const hintId = `${id}-hint`;
     const errorId = `${id}-error`;
+    const [validationError, setValidationError] = useState("");
+    const error = validationError || serverError;
+
+    // Keep the browser's constraint checks, but present errors beside the field.
+    function handleInvalid(event: InvalidEvent<HTMLInputElement | HTMLTextAreaElement>) {
+        event.preventDefault();
+        const field = event.currentTarget;
+        setValidationError(field.validity.valueMissing
+            ? `${label} is required.`
+            : field.validity.typeMismatch && type === "email"
+                ? "Enter a valid email address, such as name@company.com."
+                : field.validationMessage);
+        if (field === field.form?.querySelector(":invalid")) field.focus();
+    }
+
+    function handleChange(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
+        setValidationError("");
+        onChange(event);
+    }
+
     const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
     const [revealed, setRevealed] = useState(false);
     const revealable = type === "password";
 
-    const control = `w-full rounded-control border border-control bg-surface py-2.5 ps-3.5 text-sm text-ink placeholder:font-serif placeholder:italic placeholder:text-muted motion-safe:transition focus:border-brand focus:outline-none focus-visible:outline-2 focus-visible:outline-ring aria-invalid:border-danger ${revealable ? "pe-11" : "pe-3.5"}`;
+    const control = `field-frame min-h-12 w-full rounded-control py-3 ps-3.5 text-base leading-6 text-ink placeholder:text-muted ${revealable ? "pe-12" : "pe-3.5"}`;
 
     return (
         <div className="flex flex-col gap-1.5">
@@ -71,25 +93,30 @@ export default function TextField({
                         id={id}
                         name={name}
                         value={value}
-                        onChange={onChange}
+                        onChange={handleChange}
+                        onInvalid={handleInvalid}
                         rows={rows}
                         placeholder={placeholder}
                         required={required}
+                        readOnly={readOnly}
                         maxLength={maxLength}
                         aria-invalid={error ? true : undefined}
                         aria-describedby={describedBy}
-                        className={`${control} resize-none`}
+                        className={`${control} resize-y`}
                     />
                 ) : (
                     <input
                         id={id}
                         name={name}
+                        inputMode={autoComplete === "one-time-code" ? "numeric" : undefined}
                         type={revealable && revealed ? "text" : type}
                         value={value}
-                        onChange={onChange}
+                        onChange={handleChange}
+                        onInvalid={handleInvalid}
                         placeholder={placeholder}
                         autoComplete={autoComplete}
                         required={required}
+                        readOnly={readOnly}
                         autoFocus={autoFocus}
                         maxLength={maxLength}
                         aria-invalid={error ? true : undefined}
@@ -115,8 +142,8 @@ export default function TextField({
                 )}
             </div>
 
-            {hint && <p id={hintId} className="text-xs text-muted">{hint}</p>}
-            {error && <p id={errorId} className="text-xs font-medium text-danger-ink">{error}</p>}
+            {hint && <p id={hintId} className="text-[0.8125rem] leading-5 text-muted">{hint}</p>}
+            {error && <p role="alert" id={errorId} className="text-xs font-medium text-danger-ink">{error}</p>}
         </div>
     );
 }

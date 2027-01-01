@@ -1,7 +1,7 @@
 "use client"
 import { useCallback, useState } from "react";
 import axios from "axios";
-import { useRouter } from "next/navigation";
+
 import Alert from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import Dialog from "@/components/ui/Dialog";
@@ -16,13 +16,14 @@ import type { Workspace } from "@/lib/types";
 
 type InviteMemberDialogProps = {
     workspace: Workspace;
+    onInvited: () => void;
 };
 
 
-export default function InviteMemberDialog({ workspace }: InviteMemberDialogProps) {
+export default function InviteMemberDialog({ workspace, onInvited }: InviteMemberDialogProps) {
     const [showPopup, setShowPopup] = useState(false);
 
-    const router = useRouter();
+
     type InviteFormType = {
         email: string
     }
@@ -34,7 +35,6 @@ export default function InviteMemberDialog({ workspace }: InviteMemberDialogProp
     const [submitError, setSubmitError] = useState('');
     const [loading, setLoading] = useState(false);
 
-    // Stable, because `Dialog` re-runs its focus effect whenever `onClose` changes identity.
     const closePopup = useCallback(() => {
         setShowPopup(false);
         setInviteForm({ email: "" });
@@ -51,6 +51,7 @@ export default function InviteMemberDialog({ workspace }: InviteMemberDialogProp
 
     const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        if (loading) return;
         setLoading(true);
         setErrors({});
         setSubmitError('');
@@ -58,12 +59,12 @@ export default function InviteMemberDialog({ workspace }: InviteMemberDialogProp
         try {
             await axios.post(`/api/workspaces/${workspace.id}/invitations`, inviteForm);
             closePopup();
-            router.refresh();
+            onInvited();
         } catch (error) {
             if (axios.isAxiosError(error) && error.response?.status === 422) {
                 setErrors(error.response.data.errors ?? {});
             } else {
-                setSubmitError('Could not send the invite.');
+                setSubmitError('Could not send the invite. Please try again.');
             }
         } finally {
             setLoading(false);
@@ -74,14 +75,15 @@ export default function InviteMemberDialog({ workspace }: InviteMemberDialogProp
         <>
             <Button variant="secondary" size="sm" onClick={() => setShowPopup(true)}>
                 <Icon name="mail" className="size-3.5" />
-                Invite
+                Invite employee
             </Button>
 
             <Dialog
                 open={showPopup}
+                busy={loading}
                 onClose={closePopup}
-                title="Invite a member"
-                description="They'll get an email with a link to join this workspace. The link works only for this address and expires in 12 hours."
+                title="Invite an employee"
+                description="We’ll email a single-use invitation to this address."
             >
                 <form className="flex flex-col gap-5" onSubmit={handleFormSubmit}>
                     {submitError && <Alert tone="error">{submitError}</Alert>}
@@ -95,9 +97,9 @@ export default function InviteMemberDialog({ workspace }: InviteMemberDialogProp
                         value={inviteForm.email}
                         onChange={handleChange}
                         autoComplete="off"
-                        placeholder="jane@acme.com"
+                        placeholder="name@company.com"
                         required
-                        hint="Enter the full address. We won't say whether it already has an account."
+                        readOnly={loading}
                         error={errors.email?.[0]}
                     />
 

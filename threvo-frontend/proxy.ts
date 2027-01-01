@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === '/admin/setup') {
+    const setup = NextResponse.next();
+    setup.headers.set('Cache-Control', 'private, no-store');
+    setup.headers.set('Referrer-Policy', 'no-referrer');
+    setup.headers.set('Content-Security-Policy', "frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+    return setup;
+  }
+
   if (request.nextUrl.pathname === '/') {
     return NextResponse.next();
   }
@@ -82,6 +90,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|login|signup|verify-email|workspace/invitations|api).*)',
+    '/((?!_next/static|_next/image|favicon.ico|(?:icon|apple-icon|opengraph-image|twitter-image|thumbnail|logo(?:-icon)?(?:-[0-9]+)?)[.](?:png|svg)$|login|signup|verify-email|workspace/invitations|api).*)',
   ],
 }

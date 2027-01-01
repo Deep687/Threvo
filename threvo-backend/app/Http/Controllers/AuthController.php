@@ -9,11 +9,14 @@ use App\Http\Requests\LoginUserRequest;
 use App\Http\Requests\ResendVerificationRequest;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Http\Resources\UserResource;
+use App\Models\User;
+use App\Services\AdminAccess;
 use App\Services\AuthService;
 use App\Services\TokenService;
 use App\Traits\ApiResponser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Handles authentication-related requests like registration, login, logout, and token refreshing.
@@ -56,22 +59,40 @@ class AuthController extends Controller
      * @param  LoginUserRequest  $request
      * @return JsonResponse
      */
-    public function login(LoginUserRequest $request): JsonResponse
+    public function login(LoginUserRequest $request, AdminAccess $admin): JsonResponse
     {
-        $validatedData = $request->validated();
-
-        $user = $this->authService->attemptLogin($validatedData);
-
-        if (! $user) {
+        $validated = $request->validated();
+        $candidate = $this->authService->attemptLogin($validated);
+        if (! $candidate) {
             return $this->error(null, 401, 'Invalid credentials');
         }
 
-        $tokens = $this->tokenService->generateToken($user);
+        return DB::transaction(function () use ($candidate, $validated, $admin) {
+            $user = User::lockForUpdate()->find($candidate->id);
+            if (! $user || $user->suspended_at || $candidate->password !== $user->password) {
+                return $this->error(null, 401, 'Invalid credentials');
+            }
+            if ($user->isSuperAdmin()) {
+                if (! $user->hasVerifiedEmail() || ! $user->getRawOriginal('admin_totp_secret')) {
+                    return $this->error(null, 401, 'Invalid credentials');
+                }
+                if (! isset($validated['otp'])) {
+                    return $this->success(['mfa_required' => true], 202, 'Authenticator code required');
+                }
+                if (! $admin->consume($user, $validated['otp'])) {
+                    AdminAccess::record($user, 'mfa_failed', 'users', $user->id);
 
-        return $this->success([
-            'user' => new UserResource($user),
-            ...$tokens,
-        ], 200, 'User logged in successfully');
+                    return $this->error(null, 401, 'Invalid credentials');
+                }
+                $token = $user->createToken('admin', [AdminAccess::ABILITY], now()->addMinutes(AdminAccess::MINUTES));
+                AdminAccess::record($user, 'admin_login', 'users', $user->id);
+                $tokens = ['access_token' => $token->plainTextToken, 'access_expires_in' => AdminAccess::MINUTES * 60];
+            } else {
+                $tokens = $this->tokenService->generateToken($user);
+            }
+
+            return $this->success(['user' => new UserResource($user), ...$tokens], 200, 'User logged in successfully');
+        });
     }
 
     /**
@@ -96,25 +117,17 @@ class AuthController extends Controller
      */
     public function refresh(Request $request): JsonResponse
     {
-        // The `SanctumRefresh` middleware has already resolved and authenticated the user, and
-        // returns a 401 itself when the refresh token is missing, unknown, revoked or expired.
-        $rotatedToken = $this->authService->invalidateTokensAfterRefresh($request);
+        // Serialize rotation and issuance against suspension, always locking the user first.
+        return DB::transaction(function () use ($request) {
+            $user = User::lockForUpdate()->find($request->user()->id);
+            if (! $user || $user->suspended_at || $user->isSuperAdmin()
+                || ! ($rotated = $this->authService->invalidateTokensAfterRefresh($request))) {
+                return $this->error(null, 401, 'Refresh token is no longer valid');
+            }
+            $tokens = $this->tokenService->generateToken($user, $rotated->session_started_at);
 
-        if (! $rotatedToken) {
-            return $this->error(null, 401, 'Refresh token is no longer valid');
-        }
-
-        // Carry the rotated token's chain origin forward so the absolute session lifetime keeps
-        // being measured from the original login rather than from this rotation.
-        $tokens = $this->tokenService->generateToken(
-            $request->user(),
-            $rotatedToken->session_started_at
-        );
-
-        return $this->success([
-            'user' => new UserResource($request->user()),
-            ...$tokens,
-        ], 200, 'Token refreshed successfully');
+            return $this->success(['user' => new UserResource($user), ...$tokens], 200, 'Token refreshed successfully');
+        });
     }
 
     /**

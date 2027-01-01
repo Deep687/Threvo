@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\ConversationResource;
 use App\Models\Conversation;
 use App\Models\Workspace;
+use App\Services\ConversationEvidence;
 use App\Traits\ApiResponser;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -44,11 +45,13 @@ class ConversationController extends Controller
      * @param  Conversation  $conversation
      * @return JsonResponse
      */
-    public function show(Workspace $workspace, Conversation $conversation): JsonResponse
+    public function show(Workspace $workspace, Conversation $conversation, ConversationEvidence $evidence): JsonResponse
     {
         $this->authorize('view', $conversation);
 
-        return $this->success(new ConversationResource($conversation->load('messages')), 200, 'Conversation fetched successfully');
+        $conversation->setRelation('messages', $evidence->visibleHistory($conversation, $conversation->messages));
+
+        return $this->success(new ConversationResource($conversation), 200, 'Conversation fetched successfully');
     }
 
     /**

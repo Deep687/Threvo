@@ -77,20 +77,28 @@ class GeminiClient implements ChatProvider, EmbeddingProvider
                 ->post($this->url('streamGenerateContent', $this->config['chat_model']).'?alt=sse', [
                     'systemInstruction' => ['parts' => [['text' => $system]]],
                     'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
-                    'generationConfig' => ['temperature' => 0.1],
+                    'generationConfig' => ['temperature' => 0.1, 'maxOutputTokens' => 4096],
                 ])
                 ->throw();
         } catch (ConnectionException|RequestException $e) {
-            throw new AiProviderException('Gemini stream failed: '.$e->getMessage(), previous: $e);
+            throw new AiProviderException('Gemini generation request failed.', $e instanceof RequestException ? $e->response->status() : 0, $e);
         }
 
         $body = $response->toPsrResponse()->getBody();
         $buffer = '';
         $usage = new ChatUsage;
+        $finished = false;
+        $hasText = false;
 
         try {
             while (! $body->eof()) {
                 $buffer .= $body->read(1024);
+                if ($body->eof()) {
+                    $buffer .= "\n";
+                }
+                if (strlen($buffer) > 1048576) {
+                    throw new AiProviderException('Oversized stream event.');
+                }
 
                 while (($newline = strpos($buffer, "\n")) !== false) {
                     $line = trim(substr($buffer, 0, $newline));
@@ -102,9 +110,14 @@ class GeminiClient implements ChatProvider, EmbeddingProvider
 
                     $event = json_decode(trim(substr($line, 5)), true);
 
-                    if (! is_array($event)) {
-                        continue;
+                    if (! is_array($event) || isset($event['error']) || isset($event['promptFeedback']['blockReason'])) {
+                        throw new AiProviderException('Invalid or blocked response.');
                     }
+                    $reason = $event['candidates'][0]['finishReason'] ?? null;
+                    if ($reason !== null && $reason !== 'STOP') {
+                        throw new AiProviderException('Generation did not complete normally.');
+                    }
+                    $finished = $finished || $reason === 'STOP';
 
                     if (isset($event['usageMetadata'])) {
                         $usage = new ChatUsage(
@@ -114,7 +127,8 @@ class GeminiClient implements ChatProvider, EmbeddingProvider
                     }
 
                     foreach ($event['candidates'][0]['content']['parts'] ?? [] as $part) {
-                        if (($part['text'] ?? '') !== '') {
+                        if (empty($part['thought']) && ($part['text'] ?? '') !== '') {
+                            $hasText = $hasText || trim($part['text']) !== '';
                             yield $part['text'];
                         }
                     }
@@ -122,6 +136,10 @@ class GeminiClient implements ChatProvider, EmbeddingProvider
             }
         } catch (Throwable $e) {
             throw new AiProviderException('Gemini stream broke mid-response: '.$e->getMessage(), previous: $e);
+        }
+
+        if (! $finished || ! $hasText) {
+            throw new AiProviderException('Empty or interrupted generation.');
         }
 
         return $usage;
@@ -135,16 +153,11 @@ class GeminiClient implements ChatProvider, EmbeddingProvider
     {
         try {
             return $this->request(timeout: 30)
-                // Rate limits and outages are worth retrying; a 400 means our request is wrong.
-                ->retry(3, fn (int $attempt) => $attempt * 1000, function (Throwable $e) {
-                    return $e instanceof ConnectionException
-                        || ($e instanceof RequestException && ($e->response->status() === 429 || $e->response->serverError()));
-                })
                 ->post($this->url($method, $model), $payload)
                 ->throw()
                 ->json();
         } catch (ConnectionException|RequestException $e) {
-            throw new AiProviderException("Gemini {$method} failed: ".$e->getMessage(), previous: $e);
+            throw new AiProviderException("Gemini {$method} request failed.", $e instanceof RequestException ? $e->response->status() : 0, $e);
         }
     }
 
@@ -156,6 +169,25 @@ class GeminiClient implements ChatProvider, EmbeddingProvider
 
         return Http::withHeaders(['x-goog-api-key' => $this->config['key']])
             ->acceptJson()
+            // Only retry before receiving any body. Never replay a partial generation.
+            ->retry(3, function (int $attempt, Throwable $error) {
+                $seconds = $error instanceof RequestException ? (int) $error->response->header('Retry-After') : 0;
+
+                return max($seconds * 1000, 500 * (2 ** ($attempt - 1)) + random_int(0, 250));
+            }, function (Throwable $error) {
+                if ($error instanceof ConnectionException) {
+                    return true;
+                }
+                if (! $error instanceof RequestException) {
+                    return false;
+                }
+                $retryAfter = $error->response->header('Retry-After');
+                if ($retryAfter && (! ctype_digit($retryAfter) || (int) $retryAfter > 5)) {
+                    return false;
+                }
+
+                return in_array($error->response->status(), [429, 500, 502, 503, 504], true);
+            })
             ->connectTimeout(5)
             ->timeout($timeout);
     }
@@ -175,6 +207,17 @@ class GeminiClient implements ChatProvider, EmbeddingProvider
     {
         if (count($vector) !== $this->config['embed_dimensions']) {
             throw new AiProviderException('Gemini returned a '.count($vector).'-wide vector; expected '.$this->config['embed_dimensions'].'.');
+        }
+
+        $nonzero = false;
+        foreach ($vector as $value) {
+            if ((! is_float($value) && ! is_int($value)) || ! is_finite($value)) {
+                throw new AiProviderException('Invalid embedding component.');
+            }
+            $nonzero = $nonzero || $value != 0;
+        }
+        if (! $nonzero) {
+            throw new AiProviderException('Zero embedding cannot be used for cosine search.');
         }
 
         return array_values($vector);

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import { useAppSelector, useAppDispatch } from "@/lib/hooks";
@@ -28,9 +29,9 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-hairline bg-canvas/90 backdrop-blur-sm">
-      <div className={`mx-auto flex h-15 w-full items-center gap-3 px-4 sm:px-6 ${onMenuClick ? "" : "max-w-7xl"}`}>
-        {user && onMenuClick && (
+    <header className="sticky top-0 z-40 shrink-0 border-b border-hairline bg-canvas">
+      <div className={`mx-auto flex w-full items-center gap-3 px-4 sm:px-6 ${onMenuClick ? "h-15" : "h-16 max-w-7xl sm:h-20"}`}>
+        {onMenuClick && (
           <button
             type="button"
             onClick={onMenuClick}
@@ -43,7 +44,13 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
 
         <AppLogo href={user ? "/dashboard" : "/"} />
 
-        <span className="eyebrow ms-3 hidden border-s border-hairline ps-3 lg:inline">Internal policy assistant</span>
+        {!onMenuClick && (
+          <nav aria-label="About Threvo" className="ms-10 hidden gap-8 text-sm font-medium text-muted md:flex">
+            <Link className="hover:text-brand-ink" href="/#how">How it works</Link>
+            <Link className="hover:text-brand-ink" href="/#privacy">Privacy</Link>
+            <Link className="hover:text-brand-ink" href="/#faq">FAQ</Link>
+          </nav>
+        )}
 
         <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
           <AppearanceMenu />

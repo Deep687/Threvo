@@ -51,7 +51,7 @@ class CrossTenantIsolationTest extends TestCase
         $this->app->instance(ChatProvider::class, $this->ai);
 
         $this->acmeMember = User::factory()->create();
-        $this->acme = Workspace::factory()->withMembers([$this->acmeMember])->create(['name' => 'Acme']);
+        $this->acme = Workspace::factory()->ownedBy(User::factory()->create())->withMembers([$this->acmeMember])->create(['name' => 'Acme']);
 
         $this->globexOwner = User::factory()->create();
         $this->globex = Workspace::factory()->ownedBy($this->globexOwner)->create(['name' => 'Globex']);

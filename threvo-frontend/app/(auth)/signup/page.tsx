@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import axios from "axios";
 import { safeNext } from "@/lib/safeNext";
 import AuthCard from "@/components/AuthCard";
+import Alert from "@/components/ui/Alert";
 import TextField from "@/components/ui/TextField";
 import { Button, linkClass } from "@/components/ui/Button";
 
@@ -30,6 +31,7 @@ function SignUpForm() {
   const next = safeNext(useSearchParams().get("next"));
   const fromInvite = next.startsWith("/workspace/invitations/");
 
+  const [submitError, setSubmitError] = useState("");
   const [errors, setErrors] = useState<ErrorMessages>({});
   // Keeps the button busy while login loads, so a second click can't create a duplicate.
   const [redirecting, setRedirecting] = useState(false);
@@ -50,6 +52,7 @@ function SignUpForm() {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrors({});
+    setSubmitError("");
     setLoading(true);
 
     try {
@@ -58,10 +61,10 @@ function SignUpForm() {
       setRedirecting(true);
       router.replace(`/login?created=1&next=${encodeURIComponent(next)}`);
     } catch (error) {
-      if (axios.isAxiosError(error) && error.response?.status === 422) {
+      if (axios.isAxiosError(error) && error.response?.status === 422 && error.response.data?.errors) {
         setErrors(error.response.data.errors);
       } else {
-        console.error(error);
+        setSubmitError("We couldn’t create your account. Please try again in a moment.");
       }
     } finally {
       setLoading(false);
@@ -70,13 +73,13 @@ function SignUpForm() {
 
   return (
     <AuthCard
-      eyebrow={fromInvite ? "Create account" : "Register your company"}
-      title={fromInvite ? "Create your account" : "Set up your company"}
+      title={fromInvite ? "Create your account" : "Create your workspace"}
       description={fromInvite
         ? "One account works across every workspace you're invited to."
-        : "You'll own your company's workspace and invite your team to it. Joining an existing company? Use the invite link they emailed you."}
+        : "Set up a workspace for your team. Joining one? Use your email invitation."}
     >
 
+      {submitError && <Alert tone="error">{submitError}</Alert>}
       <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
         {!fromInvite && (
           <TextField
@@ -110,7 +113,7 @@ function SignUpForm() {
           value={form.email}
           onChange={handleChange}
           error={errors.email?.[0]}
-          hint="Use the address your company invites you with."
+          hint={fromInvite ? "Use the address that received your invitation." : undefined}
           autoComplete="email"
           required
         />
@@ -139,7 +142,7 @@ function SignUpForm() {
         />
 
         <Button type="submit" fullWidth loading={loading || redirecting}>
-          Create account
+          {fromInvite ? "Create account" : "Create workspace"}
         </Button>
       </form>
 

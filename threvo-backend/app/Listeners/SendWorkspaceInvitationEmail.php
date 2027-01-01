@@ -25,6 +25,9 @@ class SendWorkspaceInvitationEmail implements ShouldQueue
      */
     public bool $afterCommit = true;
 
+    // Revocation may delete the invitation while its email is queued.
+    public bool $deleteWhenMissingModels = true;
+
     /**
      * Handle the event.
      *
@@ -38,9 +41,12 @@ class SendWorkspaceInvitationEmail implements ShouldQueue
 
         $token = Str::random(64);
 
-        $invitation->update([
-            'token_hash' => hash('sha256', $token),
-        ]);
+        $updated = $invitation->newQuery()->whereKey($invitation->id)->pending()
+            ->where('revision', $event->revision)->where('expires_at', '>', now())
+            ->update(['token_hash' => hash('sha256', $token)]);
+        if (! $updated) {
+            return;
+        }
 
         $url = config('app.frontend_url').'/workspace/invitations/accept?token='.urlencode($token);
 

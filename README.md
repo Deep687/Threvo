@@ -6,7 +6,7 @@
 
 A full-stack document knowledge platform built with **Next.js, React, TypeScript, Laravel and PostgreSQL**. Teams create a **workspace**, upload their documents to it, and ask questions in plain English that are answered using *only that workspace's* documents, with citations.
 
-Retrieval is tenant-isolated by design: workspace membership gates every read, so one company's documents can never surface in another's answers.
+Retrieval is scoped to the current workspace and the employee’s document permissions. Open a citation to check the supporting passage.
 
 <img src=".github/assets/architecture.png" alt="Architecture: Browser to Next.js BFF to Laravel API to PostgreSQL">
 
@@ -38,17 +38,17 @@ Retrieval is tenant-isolated by design: workspace membership gates every read, s
 **Demo data**
 - `php artisan db:seed --class=DemoSeeder` seeds two workspaces, five users, and a pending invitation. Every demo account uses the password `password`.
 
+### Document search and answers
+
+- Upload PDF, Markdown or text files. A queue worker extracts page-aware passages and creates embeddings.
+- Search combines PostgreSQL full-text search with pgvector. Both paths check workspace membership, document readiness and audience.
+- The server checks citations and numbers, computes supported subtotals and asks Gemini to review claims before releasing answer text.
+- [RAG evaluation and release checks](threvo-backend/tests/Evaluation/README.md) cover local tests, live Gemini calls and rollout limits.
+
 ### Planned
 
-The RAG layer is not built yet.:
-
-- **M1** — document upload → chunking → Gemini embeddings, stored in PostgreSQL
-- **M2** — `RagService` + ask endpoint returning grounded, cited answers
-- **M3** — deploy with demo credentials + architecture write-up
-- **M4** — pgvector + retrieval evals
-- **M5** — extract the AI layer into a Python/FastAPI service
-
-The workspace page already renders the `Documents` and `Ask` panels as empty states; they have no backend behind them yet.
+- Deploy with demo credentials and an architecture write-up.
+- Extract the AI layer into a Python/FastAPI service.
 
 ## Table of Contents
 
@@ -87,12 +87,12 @@ Laravel API
   |
   | scoped by workspace_user membership
   v
-PostgreSQL (pgvector-ready for RAG)
+PostgreSQL with pgvector and full-text search
 ```
 
 The frontend intentionally acts as a small BFF layer. Browser JavaScript never receives raw access or refresh tokens — the Next.js route handlers talk to Laravel, then store tokens as HttpOnly cookies only the server can read.
 
-The planned RAG layer adds two outbound calls from Laravel — embeddings and generation — via **Google Gemini** (free tier), kept provider-agnostic so a different LLM can be swapped in later.
+Laravel sends document passages and questions to Google Gemini for embedding, follow-up rewriting, generation and evidence review. Provider quotas and costs depend on the configured account.
 
 ## Tech Stack
 
@@ -103,8 +103,8 @@ The planned RAG layer adds two outbound calls from Laravel — embeddings and ge
 | State | Redux Toolkit, React Redux |
 | Backend | Laravel 13, PHP 8.3+ (8.5 in local dev) |
 | Auth | Laravel Sanctum access tokens + custom rotating refresh tokens |
-| Database | PostgreSQL (pgvector-ready for the RAG stage) |
-| AI (planned) | Google Gemini free tier — `gemini-2.0-flash` (generation) + `text-embedding-004` (embeddings) |
+| Database | PostgreSQL with pgvector and full-text search |
+| AI | Google Gemini with `gemini-3.5-flash-lite` and `gemini-embedding-001` by default |
 | Package management | Yarn 4 workspace for frontend, Composer for backend |
 
 > **Next.js 16 note:** route protection lives in **`proxy.ts`**, not `middleware.ts`. Next.js 16 renamed the file convention; `middleware.ts` is the pre-16 name and is not picked up here.
@@ -154,10 +154,10 @@ SANCTUM_ACCESS_TOKEN_EXPIRATION_IN_MINUTES=60
 REFRESH_TOKEN_EXPIRATION_IN_MINUTES=1440
 ABSOLUTE_SESSION_LIFETIME_IN_MINUTES=43200
 
-# Planned — for the upcoming RAG feature (free key from https://aistudio.google.com)
+# Google Gemini
 GEMINI_API_KEY=
-GEMINI_CHAT_MODEL=gemini-2.0-flash
-GEMINI_EMBED_MODEL=text-embedding-004
+GEMINI_CHAT_MODEL=gemini-3.5-flash-lite
+GEMINI_EMBED_MODEL=gemini-embedding-001
 ```
 
 `FRONTEND_URL` is used to build invitation and email-verification links.

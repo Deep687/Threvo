@@ -5,6 +5,7 @@ namespace App\Enums;
 enum WorkspaceRole: string
 {
     case Owner = 'owner';
+    case Admin = 'admin';
     case Member = 'member';
 
     /**
@@ -16,7 +17,7 @@ enum WorkspaceRole: string
     {
         return match ($this) {
             self::Owner => [DocumentAudience::Everyone, DocumentAudience::Owners],
-            self::Member => [DocumentAudience::Everyone],
+            self::Admin, self::Member => [DocumentAudience::Everyone],
         };
     }
 }

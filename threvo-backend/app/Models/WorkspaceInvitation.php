@@ -16,6 +16,7 @@ class WorkspaceInvitation extends Model
     protected $fillable = [
         'workspace_id',
         'email',
+        'revision',
         'token_hash',
         'invited_by',
         'accepted_by',

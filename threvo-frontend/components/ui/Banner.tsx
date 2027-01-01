@@ -1,10 +1,6 @@
 "use client"
 import { trackPointer } from "@/lib/trackPointer";
 
-/**
- * A notebook-ruled cover for identity cards (workspace, profile): faint lines, an accent margin
- * rule, and an oversized serif initial. On hover the lines glow around the pointer (`.ruled-live`).
- */
 type BannerProps = {
     className?: string;
     initial?: string;
@@ -16,7 +12,7 @@ export default function Banner({ className = "h-24", initial, track = true }: Ba
     return (
         <div aria-hidden="true" onPointerMove={track ? trackPointer : undefined} className={`ruled ruled-live overflow-hidden border-b border-hairline ${className}`}>
             {initial && (
-                <span className="ruled-initial absolute -end-2 -bottom-10 font-serif text-[9rem] leading-none font-semibold italic select-none">
+                <span className="ruled-initial absolute -end-2 -bottom-10 text-[9rem] leading-none font-semibold select-none">
                     {initial.charAt(0).toUpperCase()}
                 </span>
             )}

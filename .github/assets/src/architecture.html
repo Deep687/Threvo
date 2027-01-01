@@ -1,51 +1,31 @@
 <!doctype html>
-<!-- Source for ../architecture.png (README, 1440×694 @2x). Same editorial brand as social-preview.html. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500;1,6..72,600&family=Geist:wght@400;500&family=Geist+Mono:wght@500;600&display=block" rel="stylesheet">
+<title>Threvo architecture</title>
+<link rel="stylesheet" href="brand.css">
 <style>
-  :root { --ink: #1c1a16; --muted: #5b574c; --paper: #f5f2ea; --sheet: #fdfbf6; --rule: #e3ddcf; --brand: #4f46e5; --brand-ink: #4338ca; --accent: #f97360; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { width: 1440px; height: 694px; background: var(--paper); color: var(--ink); font-family: Geist, system-ui, sans-serif; overflow: hidden; position: relative; }
-  body::before { content: ""; position: absolute; inset: 0; opacity: .06; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.45 0 0 0 0 0.35 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-  .frame { position: absolute; inset: 44px 56px; display: flex; flex-direction: column; }
-  .eyebrow { font: 500 12.5px 'Geist Mono', monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
-  .eyebrow b { color: var(--brand-ink); font-weight: 600; }
-  .mast { padding-bottom: 16px; border-bottom: 1px solid var(--ink); }
-  h2 { margin-top: 8px; font-family: Newsreader, serif; font-weight: 600; font-size: 40px; letter-spacing: -.02em; }
-  h2 em { font-weight: 500; color: var(--muted); font-size: 24px; letter-spacing: 0; margin-left: 12px; }
-  .flow { flex: 1; display: flex; align-items: center; }
-  .box { flex: 1; position: relative; background: var(--sheet); border: 1px solid var(--rule); border-radius: 7px; padding: 24px 22px 22px 34px; height: 272px;
-         box-shadow: 0 1px 0 var(--rule), 5px 5px 0 -1px var(--sheet), 5px 5px 0 0 var(--rule), 0 20px 32px -26px rgba(28,26,22,.45); }
-  .box::before { content: ""; position: absolute; top: 0; bottom: 0; left: 18px; border-left: 1px solid var(--accent); opacity: .55; }
-  .name { margin-top: 10px; font-family: Newsreader, serif; font-weight: 600; font-size: 28px; letter-spacing: -.01em; }
-  ul { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); list-style: none; display: flex; flex-direction: column; gap: 8px; }
-  li { font-size: 14.5px; line-height: 1.4; color: var(--muted); }
-  code { font: 500 13px 'Geist Mono', monospace; color: var(--ink); }
-  .arr { width: 128px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .arr .lbl { font: 500 11px 'Geist Mono', monospace; letter-spacing: .06em; color: var(--muted); text-align: center; line-height: 1.45; }
-  .arr .ln { width: 100%; display: flex; align-items: center; padding: 0 6px; }
-  .arr .ln i { flex: 1; border-top: 1.5px dotted var(--brand); display: block; }
-  .arr .ln b { width: 0; height: 0; border-left: 8px solid var(--brand); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
-  .foot { display: flex; align-items: baseline; gap: 16px; padding-top: 14px; border-top: 3px double var(--ink); }
-  .note { font-family: Newsreader, serif; font-style: italic; font-size: 19px; color: var(--muted); }
-  .note b { font-style: normal; font-weight: 600; color: var(--ink); }
-  .note code { font-style: normal; }
-  .planned { margin-left: auto; font: 500 12px 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border: 1px dashed var(--rule); border-color: #cfc7b4; border-radius: 3px; padding: 6px 12px; }
+  .frame { height: 100vh; padding: 52px 56px; display: flex; flex-direction: column; justify-content: space-between; }
+  h2 { font-size: 48px; letter-spacing: -.045em; }
+  .flow { display: flex; align-items: center; }
+  .box { flex: 1; background: #121a2c; border: 1px solid #38415a; border-radius: 16px; padding: 24px; height: 308px; }
+  .eyebrow { color: #a3afff; font-size: 18px; }
+  .name { font-size: 30px; font-weight: 600; margin-top: 12px; letter-spacing: -.04em; }
+  ul { padding: 16px 0 0; list-style: none; }
+  li { margin: 8px 0; color: #bec8db; line-height: 1.4; }
+  .arr { width: 134px; text-align: center; color: #bec8db; font-size: 15px; }
+  .ln { height: 2px; background: #a3afff; margin: 16px 8px 0; position: relative; }
+  .ln b { position: absolute; right: 0; top: -4px; width: 10px; height: 10px; border: solid #a3afff; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+  .foot { font-size: 21px; padding-top: 28px; border-top: 1px solid #38415a; color: #bec8db; }
 </style>
 </head>
 <body>
 <div class="frame">
-  <div class="mast">
-    <p class="eyebrow"><b>Fig. 1</b> · Architecture</p>
-    <h2>Request path<em>and where the tenant boundary is enforced</em></h2>
-  </div>
-
+  <h2>How Threvo <strong>handles a request</strong></h2>
   <div class="flow">
     <div class="box">
       <p class="eyebrow"><b>01</b> · Client</p><p class="name">Browser</p>
-      <ul><li>App Router pages</li><li>Redux Toolkit state</li><li>Never holds a token</li></ul>
+      <ul><li>App Router pages</li><li>Redux Toolkit state</li><li>HttpOnly session cookies</li></ul>
     </div>
     <div class="arr"><div class="lbl">HTTPS<br>HttpOnly cookies</div><div class="ln"><i></i><b></b></div></div>
     <div class="box">
@@ -60,14 +40,11 @@
     <div class="arr"><div class="lbl">Scoped by<br>workspace_user</div><div class="ln"><i></i><b></b></div></div>
     <div class="box">
       <p class="eyebrow"><b>04</b> · Data</p><p class="name">PostgreSQL</p>
-      <ul><li>Workspaces + membership pivot</li><li>Invitations, refresh tokens</li><li>pgvector planned for RAG</li></ul>
+      <ul><li>Workspaces + membership pivot</li><li>Invitations, refresh tokens</li><li>Documents and passages</li></ul>
     </div>
   </div>
 
-  <div class="foot">
-    <p class="note"><b>Tenant boundary:</b> membership in <code>workspace_user</code> gates every read — retrieval cannot cross workspaces.</p>
-    <span class="planned">Planned: documents → embeddings → cited answers</span>
-  </div>
+  <p class="foot">Threvo checks workspace membership before retrieving documents for an answer.</p>
 </div>
 </body>
 </html>

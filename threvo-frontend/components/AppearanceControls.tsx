@@ -28,13 +28,43 @@ function useAppearance(): { theme: ThemePreference; palette: BrandPalette } {
     return { theme: theme as ThemePreference, palette: palette as BrandPalette };
 }
 
-/**
- * The one place appearance is chosen: a header button opening theme + palette. Palettes are a
- * named list with a check, so selection never depends on telling hues apart.
- */
+export function PaletteSettings() {
+    const { palette } = useAppearance();
+    return (
+        <fieldset className="mt-1.5">
+            <legend className="mb-3 text-lg font-semibold tracking-tight">Color palette</legend>
+            <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                {PALETTES.map((p) => {
+                    const active = palette === p.id;
+                    return (
+                        <li key={p.id}>
+                            <label className="group flex cursor-pointer items-center gap-2 rounded-control px-2 py-3 has-checked:bg-brand/10 motion-safe:transition hover:bg-surface-muted has-focus-visible:outline-2 has-focus-visible:outline-ring">
+                                <input
+                                    type="radio"
+                                    name="palette-menu"
+                                    value={p.id}
+                                    checked={active}
+                                    onChange={(e) => {
+                                        const box = e.currentTarget.getBoundingClientRect();
+                                        selectPalette(p.id, { x: box.left, y: box.top });
+                                    }}
+                                    className="sr-only"
+                                />
+                                <span aria-hidden="true" className={`size-4 rounded-full ${SWATCH[p.id]}`} />
+                                <span className={`flex-1 text-sm ${active ? "font-semibold text-ink" : "text-muted group-hover:text-ink"}`}>{p.label}</span>
+                                {active && <Icon name="check" className="size-4 text-brand-ink" />}
+                            </label>
+                        </li>
+                    );
+                })}
+            </ul>
+        </fieldset>
+    );
+}
+
 export default function AppearanceMenu() {
     const [open, setOpen] = useState(false);
-    const { theme, palette } = useAppearance();
+    const { theme } = useAppearance();
 
     const root = useRef<HTMLDivElement>(null);
     const close = useCallback(() => setOpen(false), []);
@@ -47,25 +77,21 @@ export default function AppearanceMenu() {
                 onClick={() => setOpen((o) => !o)}
                 aria-label="Appearance"
                 aria-expanded={open}
-                className="inline-flex h-9 items-center gap-2 rounded-control px-2.5 text-muted motion-safe:transition hover:bg-surface-muted hover:text-ink"
+                className="inline-flex size-10 items-center justify-center gap-2 rounded-control px-2.5 text-muted motion-safe:transition hover:bg-surface-muted hover:text-ink"
             >
-                <span aria-hidden="true" className={`size-3.5 rounded-full ring-2 ring-surface outline outline-1 outline-control ${SWATCH[palette]}`} />
-                <span className="hidden font-mono text-[0.6875rem] tracking-[0.12em] uppercase lg:inline">Appearance</span>
+                <Icon name="appearance" />
             </button>
 
             {open && (
-                <>
-                    <div className="absolute end-0 top-full z-50 mt-2 w-72 origin-top-right rounded-card border border-hairline bg-surface p-4 shadow-pop motion-safe:animate-sheet">
-                        <span aria-hidden="true" className="rule-double absolute inset-x-4 top-2.5" />
-
-                        <p className="eyebrow mt-2">Theme</p>
+                <div className="fixed end-3 top-15 z-50 w-72 max-w-[calc(100vw-1.5rem)] sm:absolute sm:end-0 sm:top-full sm:mt-2 origin-top-right rounded-card border border-hairline bg-surface p-4 shadow-pop motion-safe:animate-sheet">
+                        <p className="eyebrow">Theme</p>
                         <div className="mt-2">
                             <SegmentedChoice
                                 name="theme"
                                 legend="Theme"
                                 value={theme}
                                 onChange={selectTheme}
-                                optionClassName="flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[0.25rem] px-2 text-xs font-medium text-muted peer-checked:bg-ink peer-checked:text-canvas peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring motion-safe:transition hover:text-ink peer-checked:hover:text-canvas"
+                                optionClassName="flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[0.25rem] px-2 text-xs font-medium text-muted peer-checked:bg-ink peer-checked:text-canvas peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring motion-safe:transition hover:text-ink peer-checked:hover:text-canvas"
                                 options={[
                                     { value: "light", label: "Light", content: <span aria-hidden="true">Light</span> },
                                     { value: "dark", label: "Dark", content: <span aria-hidden="true">Dark</span> },
@@ -73,38 +99,7 @@ export default function AppearanceMenu() {
                                 ]}
                             />
                         </div>
-
-                        <p className="eyebrow mt-5">Palette</p>
-                        <fieldset className="mt-1.5">
-                            <legend className="sr-only">Colour palette</legend>
-                            <ul className="flex flex-col">
-                                {PALETTES.map((p) => {
-                                    const active = palette === p.id;
-                                    return (
-                                        <li key={p.id}>
-                                            <label className="group flex cursor-pointer items-center gap-3 rounded-control px-2 py-2 motion-safe:transition hover:bg-surface-muted has-focus-visible:outline-2 has-focus-visible:outline-ring">
-                                                <input
-                                                    type="radio"
-                                                    name="palette-menu"
-                                                    value={p.id}
-                                                    checked={active}
-                                                    onChange={(e) => {
-                                                        const box = e.currentTarget.getBoundingClientRect();
-                                                        selectPalette(p.id, { x: box.left, y: box.top });
-                                                    }}
-                                                    className="sr-only"
-                                                />
-                                                <span aria-hidden="true" className={`size-4 rounded-full ${SWATCH[p.id]}`} />
-                                                <span className={`flex-1 text-sm ${active ? "font-semibold text-ink" : "text-muted group-hover:text-ink"}`}>{p.label}</span>
-                                                {active && <Icon name="check" className="size-4 text-brand-ink" />}
-                                            </label>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </fieldset>
-                    </div>
-                </>
+                </div>
             )}
         </div>
     );

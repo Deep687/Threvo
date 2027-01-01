@@ -22,6 +22,7 @@ class DeleteDocumentAction
 
         $document->delete();
 
-        Storage::disk('local')->delete($path);
+        // Reported, not thrown: the document is already gone, so the request did succeed.
+        rescue(fn () => Storage::disk(config('filesystems.documents'))->delete($path));
     }
 }

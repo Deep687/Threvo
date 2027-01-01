@@ -13,8 +13,8 @@ class WorkspaceInvitationRequest extends FormRequest
     use NormalizesEmail;
 
     /**
-     * Owner check lives here, not in the controller: it must run before the membership rule
-     * below, or a non-owner could probe who belongs to a workspace from the 422.
+     * Management check lives here, not in the controller: it must run before the membership rule
+     * below, or an employee could probe who belongs to a workspace from the 422.
      */
     public function authorize(): bool
     {
@@ -36,7 +36,7 @@ class WorkspaceInvitationRequest extends FormRequest
                 'required',
                 'email',
                 function (string $attribute, mixed $value, Closure $fail) use ($workspace) {
-                    if ($workspace->members()->where('email', $value)->exists()) {
+                    if ($workspace->roster()->wherePivotNull('removed_at')->where('email', $value)->exists()) {
                         $fail('This person is already a member of this workspace.');
                     }
                 },

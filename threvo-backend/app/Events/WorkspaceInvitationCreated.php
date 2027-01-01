@@ -11,8 +11,12 @@ class WorkspaceInvitationCreated
 {
     use Dispatchable, SerializesModels;
 
+    public int $revision = 0;
+
     public function __construct(
         public WorkspaceInvitation $invitation,
         public User $user
-    ) {}
+    ) {
+        $this->revision = (int) $invitation->revision;
+    }
 }

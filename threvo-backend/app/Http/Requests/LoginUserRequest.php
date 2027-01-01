@@ -27,7 +27,8 @@ class LoginUserRequest extends FormRequest
     {
         return [
             'email' => 'required|string|email',
-            'password' => ['required'],
+            'password' => ['required', 'string'],
+            'otp' => ['nullable', 'string', 'regex:/^[0-9]{6}$/D'],
         ];
     }
 }

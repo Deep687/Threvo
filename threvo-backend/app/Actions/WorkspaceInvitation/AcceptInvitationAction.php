@@ -6,6 +6,7 @@ use App\Actions\Workspace\JoinWorkspaceAction;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
+use App\Services\WorkspacePeople;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -30,20 +31,23 @@ class AcceptInvitationAction
     public function handle(WorkspaceInvitation $invitation, User $user): Workspace
     {
         return DB::transaction(function () use ($invitation, $user) {
+            $workspace = Workspace::whereNull('suspended_at')->lockForUpdate()->findOrFail($invitation->workspace_id);
             $locked = WorkspaceInvitation::whereKey($invitation->getKey())
                 ->lockForUpdate()
                 ->first();
 
-            if ($locked && ! $locked->isAccepted()) {
-                $locked->update([
-                    'accepted_at' => now(),
-                    'accepted_by' => $user->id,
-                ]);
+            abort_if(! $locked || $locked->isAccepted() || $locked->isExpired() || ! $locked->token_hash
+                || $locked->token_hash !== $invitation->token_hash || $locked->email !== $user->email, 410);
+            abort_if($workspace->roster()->whereKey($user->id)->wherePivotNotNull('suspended_at')->exists(), 403);
+            $locked->update([
+                'accepted_at' => now(),
+                'accepted_by' => $user->id,
+            ]);
 
-                $this->joinWorkspaceAction->handle($locked->workspace, $user);
-            }
+            $this->joinWorkspaceAction->handle($workspace, $user);
+            WorkspacePeople::record($workspace, $user, 'join', $user->email);
 
-            return $invitation->workspace()->firstOrFail();
+            return $workspace;
         });
     }
 }

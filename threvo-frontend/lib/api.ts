@@ -1,6 +1,8 @@
 const BASE_URL = process.env.BACKEND_URL
 
 export const API_ROUTES = {
+    adminSetup: `${BASE_URL}/api/admin-setup`,
+    admin: `${BASE_URL}/api/admin`,
     auth: {
         register: `${BASE_URL}/api/auth/register`,
         login:    `${BASE_URL}/api/auth/login`,
@@ -18,6 +20,7 @@ export const API_ROUTES = {
     workspaces: {
         base:    `${BASE_URL}/api/workspaces`,
         show:    (id: string | number) => `${BASE_URL}/api/workspaces/${id}`,
+        people: (id: string | number) => `${BASE_URL}/api/workspaces/${id}/people`,
         members: (id: string | number) => `${BASE_URL}/api/workspaces/${id}/members`,
         invitations: (id: string | number) => `${BASE_URL}/api/workspaces/${id}/invitations`,
         documents: (id: string | number) => `${BASE_URL}/api/workspaces/${id}/documents`,
@@ -36,9 +39,9 @@ export const API_ROUTES = {
 }
 
 // Public storage assets (avatars, etc.) are served directly to the browser,
-// so this needs the public base URL, not the server-only BACKEND_URL.
-const ASSET_BASE_URL = process.env.NEXT_PUBLIC_BACKEND_URL
+// so this needs a public base URL, not the server-only BACKEND_URL. Set it to the avatars bucket on S3.
+const ASSET_BASE_URL = process.env.NEXT_PUBLIC_ASSET_URL ?? `${process.env.NEXT_PUBLIC_BACKEND_URL}/storage`
 
 export function assetUrl(path: string): string {
-    return `${ASSET_BASE_URL}/storage/${path}`
+    return `${ASSET_BASE_URL}/${path}`
 }
