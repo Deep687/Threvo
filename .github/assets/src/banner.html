@@ -1,39 +1,15 @@
 <!doctype html>
-<!-- Source for ../banner.png (README hero, 1280×320 @2x). Same editorial brand as social-preview.html. -->
 <html lang="en">
-<head>
 <meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500;1,6..72,600&family=Geist:wght@400;500&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
-<style>
-  :root { --ink: #1c1a16; --muted: #5b574c; --paper: #f5f2ea; --brand: #4f46e5; --brand-ink: #4338ca; }
-  * { box-sizing: border-box; margin: 0; }
-  body { width: 1280px; height: 320px; background: var(--paper); color: var(--ink); font-family: Geist, system-ui, sans-serif; overflow: hidden; position: relative; }
-  body::before { content: ""; position: absolute; inset: 0; opacity: .06; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.45 0 0 0 0 0.35 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-  .frame { position: absolute; inset: 32px 56px; display: flex; flex-direction: column; }
-  .mast { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--ink); }
-  .word { font-family: Newsreader, serif; font-weight: 600; font-size: 30px; letter-spacing: -.01em; }
-  .fn { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; margin-left: 3px; vertical-align: super; font: 600 11px 'Geist Mono', monospace; color: var(--brand-ink); border: 1px solid rgba(79,70,229,.45); border-radius: 3px; }
-  .eyebrow { font: 500 12.5px 'Geist Mono', monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
-  .body { flex: 1; display: flex; align-items: center; }
-  h1 { font-family: Newsreader, serif; font-weight: 600; font-size: 60px; line-height: 1.04; letter-spacing: -.02em; }
-  h1 em { color: var(--brand); font-weight: 500; }
-  .foot { display: flex; justify-content: space-between; align-items: baseline; padding-top: 12px; border-top: 3px double var(--ink); }
-  .foot .claims { font-family: Newsreader, serif; font-style: italic; font-size: 18px; color: var(--muted); }
-</style>
-</head>
-<body>
-<div class="frame">
-  <div class="mast">
-    <span class="word">Threvo<span class="fn">1</span></span>
-    <span class="eyebrow">Internal policy assistant</span>
+<title>Threvo</title>
+<link rel="stylesheet" href="brand.css">
+<body class="hero banner">
+  <svg class="wave" viewBox="0 0 1440 650" preserveAspectRatio="none" fill="none" stroke="#a3afff"></svg>
+  <div class="brand">
+    <svg viewBox="0 0 36 36"><path d="M1 5h34l-4 7H18L7 31H0L11 12H1zM21 15h8l-9 16h-8z"/></svg>
+    Threvo
   </div>
-  <div class="body">
-    <h1>Your company's policies,<br>answered <em>with sources.</em></h1>
-  </div>
-  <div class="foot">
-    <span class="claims">Workspace-isolated retrieval · Cited answers · Honest when it doesn't know</span>
-    <span class="eyebrow">Laravel 13 · Next.js 16 · PostgreSQL</span>
-  </div>
-</div>
+  <h1>Company policies.<br><strong>Clear answers.</strong></h1>
+  <script src="brand.js"></script>
 </body>
 </html>

@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threvo · Architecture and engineering decisions</title>
+<style>
+:root{--ink:#14243c;--soft:#4d6076;--line:#dce3eb;--tint:#f4f7fa;--brand:#423cc4;--accent:#006b62;--mint:#e4f6ef;--lav:#eeedff;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}html{scroll-padding-top:86px}body{margin:0;color:var(--ink);background:white;font:16px/1.63 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,figure,ul,ol{margin:0}a{color:var(--brand);text-underline-offset:4px}a:hover{text-decoration-thickness:2px}button,select,input{font:inherit;color:inherit;accent-color:var(--brand)}button,summary,select{cursor:pointer}button,select{background:white;border:1px solid var(--line);border-radius:8px;font-weight:550;padding:8px 14px;font-size:14px}button:hover,select:hover{border-color:var(--brand)}:focus-visible{outline:3px solid #877af7;outline-offset:3px}
+header{position:sticky;top:0;background:#fffffff7;z-index:3;border-bottom:1px solid var(--line)}
+.bar,.layout{max-width:1260px;margin:auto;padding:0 44px;display:flex;align-items:center}.bar{height:66px;gap:18px}.brand{font-size:22px;letter-spacing:-1px;font-weight:740;display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink)}.bar span{font-size:14px;color:var(--soft);border-left:1px solid var(--line);padding-left:18px}.bar button{margin-left:auto}.bar select{display:none}#progress{height:2px;background:var(--brand);width:0}
+.layout{align-items:start;gap:clamp(38px,6vw,95px)}aside{position:sticky;top:112px;width:212px;flex:none;max-height:calc(100dvh - 130px);overflow:auto}
+.eyebrow,small,.tag{font:600 11px/1.45 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}aside small{color:var(--soft);padding-left:10px}nav{margin:16px 0 28px}nav a{display:flex;align-items:center;gap:13px;padding:10px;border-radius:8px;color:var(--soft);font-size:14px;text-decoration:none;font-weight:520}nav b{font:12px var(--mono)}nav a:hover{background:var(--tint)}nav a[aria-current]{background:var(--lav);color:var(--brand);font-weight:650}
+aside p{padding:16px 10px;border-top:1px solid var(--line);color:var(--soft);font-size:13px}main{min-width:0;width:100%;max-width:848px}
+section{padding:56px 0;border-bottom:1px solid var(--line)}section:first-child{padding-top:46px}h1,h2,h3{line-height:1.13;letter-spacing:-.042em}h1{font-size:clamp(42px,4.6vw,64px);margin:14px 0 20px}h2{font-size:clamp(32px,3.3vw,44px);margin:12px 0 16px}h3{font-size:21px;margin:28px 0 10px;letter-spacing:-.025em}
+p,li,dd{color:var(--soft)}strong{color:var(--ink)}p+p{margin-top:12px}.lead{font-size:19px;max-width:70ch;line-height:1.55;letter-spacing:-.012em}code,.path{font: .88em/1.6 var(--mono);overflow-wrap:anywhere}code{color:#37319b;background:var(--lav);padding:2px 4px;border-radius:4px}figure,.box{border-radius:16px;border:1px solid var(--line);margin:24px 0;padding:24px}.map{background:#12223a;color:white;position:relative;overflow:hidden;border:none;background-image:radial-gradient(#ffffff14 1px,transparent 1px);background-size:16px 16px;padding:28px}.map small{color:#91dfd1}.map .eyebrow{color:#bfcafa}.lane,.lower{display:grid;grid-template-columns:1fr 48px 1fr 48px 1fr;align-items:center;text-align:center}.lane{margin-top:22px}.node{background:#213650;border:1px solid #43556e;border-radius:10px;padding:14px 6px;line-height:1.35;font-size:16px;font-weight:650}.node em{display:block;font-size:12px;color:#d2dcef;font-weight:400;margin-top:5px;font-style:normal}.node.api{background:#524ad1;border-color:#928af6}.node.cloud{background:#154247;border-color:#367672}.wire{font:22px var(--mono);color:#a7b2db}.bridge{margin:17px 0;padding:12px;border:1px dashed #7692b2;border-radius:8px;text-align:center;color:#e0e8fa;font-size:14px;background:#162841}.lower .node:nth-child(2){grid-column:3}.lower .node:last-child{grid-column:5}.map figcaption{margin-top:20px;color:#c2ccde;font-size:13px}.note{border-left:3px solid var(--accent);padding:4px 0 4px 18px;color:var(--soft);margin:22px 0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}.cols h3{margin-top:0}.source{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:24px}.source a{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
+.steps{padding:0;list-style:none;counter-reset:i;margin:22px 0}.steps li{position:relative;padding:0 0 21px 49px;counter-increment:i}.steps li:last-child{padding-bottom:0}.steps li:before{content:counter(i,decimal-leading-zero);position:absolute;left:0;top:0;border-radius:9px;background:var(--lav);color:var(--brand);font:600 13px/34px var(--mono);width:34px;text-align:center}.steps li:after{content:"";position:absolute;left:16px;top:39px;bottom:5px;border-left:1px solid var(--line)}.steps li:last-child:after{display:none}.steps strong{display:block}
+table{border-collapse:collapse;width:100%;text-align:left;margin:20px 0;font-size:15px}th,td{padding:13px 12px;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}th{font-weight:600;font-size:13px;background:var(--tint)}td{color:var(--soft)}td:first-child{font-weight:600;color:var(--ink);width:25%}
+.box{background:var(--tint)}.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.tabs button[aria-pressed=true]{background:var(--brand);color:white;border-color:var(--brand)}.trace h3{margin-top:6px}.trace p{font-size:15px}.trace p:last-child{background:white;border:1px solid var(--line);padding:16px;border-radius:10px}.trace .eyebrow{margin-top:15px}.equation{padding:22px 0;font:600 clamp(18px,3vw,32px) var(--mono);text-align:center;letter-spacing:-.04em;color:var(--brand)}
+details{border-bottom:1px solid var(--line);padding:16px 0}summary{list-style:none;display:flex;gap:14px;align-items:baseline;font-weight:650;line-height:1.45}summary::-webkit-details-marker{display:none}summary:after{content:"+";margin-left:auto;color:var(--brand);font-size:20px}details[open] summary:after{content:"−"}details p{font-size:15px;margin-top:10px}summary small{flex:none}.row{display:flex;gap:16px;align-items:center;justify-content:space-between}.row button{flex:none}.row h3{margin:0}.row+details{margin-top:12px}.box table{font-variant-numeric:tabular-nums;margin:16px 0}.box td,.box th{padding:10px 5px}.box input{width:100%}.box output{color:var(--brand);font-weight:600}.box label{display:block;font-size:14px}.rank td:first-child{width:36%}.rank td:nth-child(2){width:35%}.rank td:last-child{color:var(--accent);font-family:var(--mono)}.block{padding:20px;background:var(--mint);border-radius:12px;margin-top:20px}.block p{color:#204a47}.tag{color:var(--brand)}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0}.metrics div{padding:16px 0;border-top:2px solid var(--brand);font-size:13px;color:var(--soft)}.metrics b{display:block;font-size:30px;line-height:1.4;letter-spacing:-.045em;color:var(--ink)}.path{display:block;padding:16px;background:#15253c;color:#d2f7ef;border-radius:10px;margin:18px 0;white-space:pre-wrap}footer{padding:30px 0 60px;font-size:14px}.skip{position:fixed;top:-100px}.skip:focus{top:8px;background:white;z-index:6;padding:10px}
+@media screen and (max-width:960px){aside,.bar span{display:none}.bar select{display:block;margin-left:auto;max-width:45%}.bar button{margin-left:0}.bar,.layout{padding:0 24px}main{margin:auto}}
+@media screen and (max-width:640px){body{font-size:15px}.bar,.layout{padding:0 17px}.bar{height:58px;gap:9px}.brand{font-size:19px}.brand svg{width:22px}.bar button,.bar select{font-size:13px;padding:9px 7px}.bar select{min-width:0;max-width:43%}.lead{font-size:17px}.cols{grid-template-columns:1fr;gap:18px}.metrics{grid-template-columns:1fr 1fr}section,section:first-child{padding:34px 0}.box,figure{padding:15px}.map{padding:18px}.lane,.lower{display:flex;flex-direction:column;gap:5px}.node{width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;font-size:14px;padding:12px}.node em{margin:0;font-size:12px;text-align:right}.wire{font-size:16px}.lane .wire{transform:rotate(90deg)}.lower{gap:10px}.bridge{margin:13px 0;font-size:13px}td,th{padding:10px 5px}table{font-size:13px}th{font-size:12px}.tabs button{font-size:13px;padding:8px}.tabs{gap:5px}.row{gap:8px}.row h3{font-size:18px}.row button{font-size:12px;padding:7px}.source{gap:5px 10px}.rank td:first-child{width:31%}.rank td:nth-child(2){width:36%}.steps li{padding-left:42px}}
+@media print{@page{size:A4;margin:15mm}body{font-size:10pt;line-height:1.4;print-color-adjust:exact;-webkit-print-color-adjust:exact}aside,header,.skip,button,.tabs,footer,.source small{display:none!important}.layout,main{display:block;padding:0;max-width:none}section,section:first-child{padding:0;border:0;break-before:page}section:first-child{break-before:auto}h1{font-size:34pt}h2{font-size:24pt}h3{font-size:14pt;margin-top:14px}.lead{font-size:12pt}figure,.box{margin:14px 0;padding:16px}td,th,.box td{padding:7px;font-size:9pt}.trace[hidden]{display:block}.trace{margin-bottom:12px}.trace p,details p{font-size:9.5pt;margin-top:4px}.trace p:last-child{padding:7px}.trace h3{font-size:12pt}.trace .eyebrow{margin-top:6px}.equation{padding:6px;font-size:16pt}details,li,tr,.block,.note,figure{break-inside:avoid}details{padding:7px 0}summary:after{display:none}.source{margin-top:12px}a{color:inherit;text-decoration:none}.source a{font-size:8pt}.steps li{padding-bottom:12px}input{display:none}.metrics b{font-size:18pt}}
+@media print{
+#trace .box{padding:8px 14px;margin:10px 0}
+#trace .trace{margin:0 0 6px}
+#trace .trace p{line-height:1.3}
+#trace .path{margin:8px 0;padding:10px}
+#access .map{padding:14px}
+#access .node{padding:8px}
+#access .lane{margin-top:10px}
+#access .bridge{margin:8px 0;padding:6px}
+#access .map figcaption{margin-top:8px}
+#access table{margin:10px 0}
+#access .note{margin:10px 0}
+#evaluation .metrics{margin:12px 0}
+#evaluation .metrics div{padding:9px 0}
+#evaluation .block{margin-top:12px;padding:12px}
+}
+.outcomes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.outcomes div{background:white;border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--soft);font-size:14px}
+.outcomes strong{display:block;color:var(--accent);font-size:18px}
+.outcomes strong[data-denied]{color:#ae3629}
+.print-scenarios{display:none}
+#roles .cols h3{font-size:17px;letter-spacing:-.015em;color:var(--accent)}
+@media(max-width:640px){.outcomes{gap:5px}.outcomes div{padding:8px;font-size:12px}.outcomes strong{font-size:14px}#roles td:first-child{width:24%}#roles table{table-layout:fixed}}
+@media print{
+#scenario{display:none}.print-scenarios{display:table}
+#roles table,#people table{margin:10px 0}
+#people .steps,#enrollment .steps{margin:12px 0}
+#people .steps li,#enrollment .steps li{padding-bottom:9px}
+#enrollment .map{padding:14px;margin:12px 0}
+#enrollment .bridge{margin:9px 0;padding:6px}
+#enrollment .map figcaption{margin-top:10px}
+#decisions details,#evaluation details{padding:3px 0}
+#decisions .row,#evaluation .row{margin:10px 0 0!important}
+#decisions .lead,#evaluation .lead{font-size:10.5pt;max-width:none;line-height:1.35}
+#evaluation p:not(.lead){font-size:9pt;line-height:1.3}
+#evaluation .metrics div{padding:4px 0}
+#decisions details p,#evaluation details p{line-height:1.25;margin-top:2px}
+#decisions details p,#evaluation details p{font-size:9pt}
+#decisions summary:after,#evaluation summary:after{display:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to guide</a>
+<header><div class="bar"><a href="#system" class="brand"><svg width="27" height="27" viewBox="0 0 36 36" aria-hidden="true"><path fill="#4942d6" d="M1 5h34l-4 7H18L7 31H0L11 12H1zM21 15h8l-9 16h-8z"/></svg>Threvo</a><span>Engineering guide</span><select id="jump" aria-label="Jump to chapter"></select><button id="print">Print</button></div><div id="progress"></div></header>
+<div class="layout">
+<aside><small>On this page</small><nav aria-label="Chapters"></nav><p>Follow a question from the browser to a cited page, or start with the first admin account in chapter 7.</p></aside>
+<main id="main">
+<section id="system" data-title="System map">
+<div class="eyebrow">01 &nbsp; / &nbsp; System map</div>
+<h1>How Threvo works</h1>
+<p class="lead">Follow a leave question from a private handbook to a cited answer. Then explore <a href="#enrollment">first-time setup</a>, <a href="#roles">admin permissions</a> and <a href="#people">what happens when an employee leaves</a>.</p>
+<figure class="map">
+<div class="eyebrow">Request path &nbsp; / &nbsp; synchronous</div>
+<div class="lane"><div class="node">Browser<em>React · Chat · People · Admin</em></div><div class="wire">↔</div><div class="node">Next.js<em>Server rendering · API</em></div><div class="wire">↔</div><div class="node api">Laravel<em>Policies · Retrieval · Review</em></div></div>
+<div class="bridge">Laravel queues document ingestion and invitation emails → Database queue → Worker</div>
+<div class="eyebrow" style="margin-bottom:12px">Resources used by Laravel and its worker</div>
+<div class="lower"><div class="node">Private S3<em>Original files</em></div><div class="node">PostgreSQL<em>Permissions · Text · Vectors</em></div><div class="node cloud">Google Gemini<em>Embeddings · Chat · Review</em></div></div>
+<figcaption>Next.js handles the browser session. Laravel owns authorization. Gemini is an external service that receives selected text. The worker handles ingestion and invitation email. Chat runs during the request.</figcaption>
+</figure>
+<div class="cols"><div><h3>When a file arrives</h3><p>A worker extracts text, records page numbers and converts passages into searchable vectors. The original file stays available for inspection.</p></div><div><h3>When a question arrives</h3><p>Laravel selects passages the employee can read, prepares an answer and checks its citations. The reader can open the original page to verify the claim.</p></div></div>
+<p class="note"><strong>Retrieval-augmented generation (RAG)</strong> means fetching evidence at question time and giving it to a language model. Updating a handbook requires reindexing its text. No model training is required.</p>
+</section>
+<section id="ingestion" data-title="Document ingestion">
+<div class="eyebrow">02 &nbsp; / &nbsp; Write path</div><h2>From PDF to searchable passages</h2>
+<p class="lead">The upload request finishes before the document becomes searchable. This keeps parsing and embedding work out of the employee’s request.</p>
+<ol class="steps">
+<li><strong>Authorize and store</strong>Laravel checks the uploader’s role, file type and size. Owners can choose the audience. Company admins can upload for everyone in their workspace. It writes a PDF, TXT or Markdown file of up to 10 MB to private storage under a generated path.</li>
+<li><strong>Queue after commit</strong>The document row records its audience and pending status. After the transaction commits, Laravel dispatches <code>EmbedDocumentJob</code>. The worker marks the row as processing.</li>
+<li><strong>Extract text and preserve page boundaries</strong>The PDF parser reads each page separately. The extractor cleans whitespace and joins words split by hyphenation. An image-only scan may need OCR before upload.</li>
+<li><strong>Chunk and embed</strong>The chunker favors paragraph and sentence boundaries. Gemini encodes each passage as a vector, a list of numbers that represents its meaning.</li>
+<li><strong>Publish the new index atomically</strong>A row lock coordinates indexing with deletion and audience changes. One database transaction replaces existing chunks and marks the document ready. A failed job can retry without appending duplicate chunks.</li>
+</ol>
+<table><thead><tr><th>Setting</th><th>Current value</th><th>Why it matters</th></tr></thead><tbody>
+<tr><td>Chunk target</td><td>2,000 bytes</td><td>Long passages preserve context but consume more prompt space. Byte counts vary by language.</td></tr>
+<tr><td>Overlap</td><td>300 bytes</td><td>Neighboring chunks can share a boundary rule. They can also repeat the same fact.</td></tr>
+<tr><td>Embedding</td><td>768 dimensions</td><td>The model output width must match the PostgreSQL vector column.</td></tr>
+<tr><td>Limits</td><td>100 per batch<br>1,500 per file</td><td>Batching reduces calls. The file limit bounds embedding spend.</td></tr>
+</tbody></table>
+<p class="note"><strong>Debug a stuck upload.</strong> A pending row points first to queue dispatch or a stopped worker. For failed rows, inspect the extraction result, embedding availability and job error before retrying.</p>
+<div class="source"><small>Read the code</small><a href="threvo-backend/app/Jobs/EmbedDocumentJob.php">EmbedDocumentJob</a><a href="threvo-backend/app/Services/DocumentTextExtractor.php">DocumentTextExtractor</a><a href="threvo-backend/app/Services/ChunkingService.php">ChunkingService</a><a href="threvo-backend/config/rag.php">rag.php</a></div>
+</section>
+<section id="trace" data-title="Question walkthrough">
+<div class="eyebrow">03 &nbsp; / &nbsp; Read path</div><h2>Follow a three-turn conversation</h2>
+<p class="lead">Use the three messages below to see which parts of the system run again. These examples use the Acme handbook, page 2. They run locally without contacting Gemini.</p>
+<div class="box">
+<div class="tabs" id="turns" role="group" aria-label="Conversation turns"><button aria-pressed="true">1 · Casual leave</button><button aria-pressed="false">2 · Total</button><button aria-pressed="false">3 · Really?</button></div>
+<div aria-live="polite">
+<div class="trace"><h3>“How many casual leaves do I get?”</h3><p>The first message needs no rewrite. Laravel embeds the question, retrieves permitted chunks and asks Gemini to draft an answer using numbered sources.</p><div class="eyebrow">Evidence on page 2</div><p>Section 3.2 gives employees eight casual days a year. The same page contains annual, sick and parental leave rules. The answer should stay focused on casual leave.</p><p><strong>You receive 8 days of casual leave per year.</strong> &nbsp; <a href="seed-data/acme/acme-hr-handbook.pdf#page=2">Handbook, p. 2</a></p></div>
+<div class="trace" hidden><h3>“How many total leaves per year?”</h3><p>Laravel considers the latest six messages, removes inaccessible evidence and resolves the broader question. For this wording, the leave extractor recognizes three explicit yearly grants and creates a calculation for the server.</p><div class="equation">20 + 8 + 10 = 38 days</div><p><strong>Full-time employees have 38 days across three categories.</strong> Annual, casual and sick leave have different conditions. The subtotal excludes public holidays, parental leave and carryover. <a href="seed-data/acme/acme-hr-handbook.pdf#page=2">Handbook, p. 2</a></p></div>
+<div class="trace" hidden><h3>“Really?”</h3><p>The message adds no search terms. If the preceding assistant message has an accessible search query, Laravel reuses that query, retrieves evidence again and reviews the result. The previous answer itself is insufficient evidence.</p><div class="eyebrow">Why repeat retrieval?</div><p>A workspace owner could have restricted the handbook between turns. A fresh lookup applies the current policy.</p><p><strong>The same cited figures still add up to 38 days.</strong> If the document becomes inaccessible, its old excerpt cannot support a new answer.</p></div>
+</div></div>
+<h3>What crosses the network?</h3>
+<code class="path">POST /api/workspaces/{workspace}/ask
+Browser → Next.js route handler → Laravel AskController</code>
+<p>The browser sends the question and an optional conversation ID. Next.js reads the HttpOnly cookie on the server and forwards the access token. Laravel checks membership and limits the conversation lookup to the current employee and workspace.</p>
+<p>For the initial page, Next.js server components can fetch Laravel data directly. Chat requests use the browser-facing route so Next.js can relay server-sent events (SSE) with credentials kept on the server.</p>
+<div class="source"><small>Read the code</small><a href="threvo-frontend/app/api/workspaces/[id]/ask/route.ts">Next.js ask route</a><a href="threvo-backend/app/Http/Controllers/AskController.php">AskController</a><a href="threvo-backend/app/Services/LeaveSubtotal.php">LeaveSubtotal</a></div>
+</section>
+<section id="retrieval" data-title="Search and ranking">
+<div class="eyebrow">04 &nbsp; / &nbsp; Retrieval</div><h2>How a passage earns a place</h2>
+<p class="lead">Search begins with eligibility. Both queries select ready documents in the current workspace and enforce the reader’s audience before ranking candidates.</p>
+<div class="cols" style="margin-top:24px"><div><h3>Semantic search</h3><p>The question becomes a 768-dimensional vector. PostgreSQL uses pgvector cosine distance to find similar passages. The HNSW index supports approximate nearest-neighbor search.</p></div><div><h3>Keyword search</h3><p>PostgreSQL converts the question into English search terms, matches any of them and ranks passages by term coverage and proximity. A GIN index supports this lookup.</p></div></div>
+<h3>Reciprocal rank fusion</h3>
+<p>With the default <code>k = 6</code>, each search can return up to 18 candidates. Laravel groups the results by chunk ID, adds a contribution for each list the chunk appears in and keeps the six highest scores.</p>
+<div class="box">
+<div class="row"><h3>Try changing a rank</h3><button id="reset">Reset ranks</button></div>
+<p style="margin-top:12px">Illustrative rankings for “What is the hotel limit?” Slide the keyword rank from 1 to 18. The last position means the passage was absent. Each rank contributes 1 / (60 + rank). An absent passage adds zero.</p>
+<table class="rank"><thead><tr><th>Passage</th><th>Keyword rank</th><th>Vector</th><th>Score</th></tr></thead>
+<tbody><tr><td>Metro hotel cap</td><td><label><output id="r0">2</output><input type="range" min="1" max="19" value="2" aria-label="Metro hotel cap keyword rank"></label></td><td>1</td><td id="s0">0.03252</td></tr>
+<tr><td>Travel claims</td><td><label><output id="r1">1</output><input type="range" min="1" max="19" value="1" aria-label="Travel claims keyword rank"></label></td><td>4</td><td id="s1">0.03202</td></tr>
+<tr><td>Meal allowance</td><td><label><output id="r2">Absent</output><input type="range" min="1" max="19" value="19" aria-label="Meal allowance keyword rank"></label></td><td>2</td><td id="s2">0.01613</td></tr></tbody></table>
+<p id="winner" aria-live="polite"></p>
+</div>
+<p class="note"><strong>Rank is a search signal.</strong> A high rank shows how a passage compared with other candidates. It cannot establish that the passage answers the question. An ethics hotline can rank highly for a security hotline query and still be the wrong contact.</p>
+<div class="source"><small>Read the code</small><a href="threvo-backend/app/Services/RagService.php">RagService.retrieve</a><a href="threvo-backend/database/migrations/2026_12_30_000001_index_document_chunk_terms.php">GIN migration</a><a href="threvo-backend/app/Services/Ai/GeminiClient.php">GeminiClient</a></div>
+</section>
+<section id="verification" data-title="Answer verification">
+<div class="eyebrow">05 &nbsp; / &nbsp; Answer quality</div><h2>When can an answer be shown?</h2>
+<p class="lead">A citation can point to the correct file and still support the wrong claim. Threvo checks the draft in stages before it releases any answer text.</p>
+<ol class="steps">
+<li><strong>Prepare a draft</strong>Gemini typically writes the draft from numbered passages. A narrow PHP extractor can instead prepare a subtotal from explicit yearly leave grants. Conflicting figures or unsupported wording leave the calculation to the general path.</li>
+<li><strong>Check the structure</strong>Reject missing, malformed or out-of-range references. Compare the draft’s numbers with the cited passages. A draft claiming 99 days when the only figure is 25 fails here.</li>
+<li><strong>Compute bounded sums</strong>For a recognized <code>SUM(20+8+10)</code> expression, PHP adds the integers. Only bounded nonnegative integer addition is supported. The arithmetic check cannot decide whether adding the categories makes sense.</li>
+<li><strong>Review the meaning</strong>A second call to the same Gemini model checks the question, proposed answer and cited evidence. It examines the subject, period, eligibility and possible double counting. Both model calls can make the same mistake.</li>
+<li><strong>Handle the result</strong>One rejected draft may be regenerated and checked again. A deliberate “I don’t know” ends the request. Laravel rechecks access before saving a verified answer and releasing the text.</li>
+</ol>
+<h3>The browser sees these events</h3>
+<table><tbody>
+<tr><td><code>conversation</code></td><td>The client learns the thread ID and title.</td></tr>
+<tr><td><code>sources</code></td><td>The client receives retrieved excerpts before review. The final citation list can be smaller.</td></tr>
+<tr><td><code>delta</code> → <code>done</code></td><td>Approved text or an abstention arrives, followed by completion status, citations and usage.</td></tr>
+<tr><td><code>error</code></td><td>A provider or processing failure returns a support reference. The saved question may have no assistant reply.</td></tr>
+</tbody></table>
+<p class="note"><strong>Latency tradeoff.</strong> A normal answer can require query embedding, generation and review. A rewrite or retry adds calls. Buffering keeps rejected drafts off screen but delays the first visible answer.</p>
+<div class="source"><small>Read the code</small><a href="threvo-backend/app/Services/AnswerVerifier.php">AnswerVerifier</a><a href="threvo-backend/app/Services/RagService.php">RagService.stream</a><a href="threvo-frontend/app/(app)/workspaces/[id]/chat/ChatView.tsx">ChatView</a></div>
+</section>
+<section id="access" data-title="Data and access">
+<div class="eyebrow">06 &nbsp; / &nbsp; Data model</div><h2>Who can see which evidence?</h2>
+<p class="lead">Multiple companies share a database. A workspace identifies the tenant. An active account, workspace and membership let the user enter, while document audience and thread ownership narrow what each employee can read.</p>
+<figure class="map">
+<div class="eyebrow">Logical relationships &nbsp; / &nbsp; simplified</div>
+<div class="lane"><div class="node">Users<em>Account identity</em></div><div class="wire">↔</div><div class="node">workspace_user<em>Role · Status · Revision</em></div><div class="wire">↔</div><div class="node api">Workspaces<em>Tenant and owner</em></div></div>
+<div class="bridge">Each workspace owns two separate data paths</div>
+<div class="cols"><div><div class="node">Documents<em>Audience · Status · File path</em></div><div class="wire" style="text-align:center">↓</div><div class="node">Document chunks<em>Passage · Page · Vector · Audience</em></div></div><div><div class="node">Conversations<em>Workspace · Author · Title</em></div><div class="wire" style="text-align:center">↓</div><div class="node">Conversation messages<em>Text · Citation snapshots · Usage</em></div></div></div>
+<figcaption>A citation snapshot records the source document ID, filename, page and excerpt. The original PDF lives in private file storage.</figcaption>
+</figure>
+<h3>Walk through an access change</h3>
+<table><thead><tr><th>Moment</th><th>What the employee can see</th></tr></thead><tbody>
+<tr><td>Before restriction</td><td>A member asks about the handbook. The answer and its source excerpt appear in their own conversation.</td></tr>
+<tr><td>Owner restricts it</td><td>One transaction updates the document and its chunks. New retrieval excludes the restricted passages for employees and company admins.</td></tr>
+<tr><td>History reopens</td><td>Laravel checks the saved source IDs. If any source is unavailable, it replaces the assistant reply with an unavailable message and clears the returned excerpts. Follow-up rewriting skips that reply.</td></tr>
+<tr><td>PDF requested</td><td>A separate preview route checks current membership, document visibility and file type before streaming the file. The reader opens the cited page.</td></tr>
+</tbody></table>
+<p class="note"><strong>Revocation has a boundary.</strong> The stored messages remain in the database. A permission change cannot recall text that reached an open browser or was copied earlier. Retention and deletion need separate policies.</p>
+<div class="source"><small>Read the code</small><a href="threvo-backend/app/Services/ConversationEvidence.php">ConversationEvidence</a><a href="threvo-backend/app/Actions/Document/ChangeDocumentAudienceAction.php">ChangeDocumentAudienceAction</a><a href="threvo-backend/app/Http/Controllers/DocumentController.php">DocumentController</a></div>
+</section>
+<section id="enrollment" data-title="Super admin setup">
+<div class="eyebrow">07 &nbsp; / &nbsp; Identity</div>
+<h2>Who can claim the first admin account?</h2>
+<p class="lead">A fresh installation has no administrator. Anyone can visit <code>/admin/setup</code>, but only the holder of a private invitation can start enrollment. Opening the page without one shows a locked screen.</p>
+<figure class="map">
+<div class="eyebrow">First enrollment &nbsp; / &nbsp; one installation</div>
+<div class="lane"><div class="node">Private invitation<em>30 minutes · single use</em></div><div class="wire">→</div><div class="node api">Setup session<em>15 minutes · browser cookie</em></div><div class="wire">→</div><div class="node cloud">Account created<em>Setup permanently closed</em></div></div>
+<div class="bridge">A database transaction saves the account, records the event and clears the temporary credentials.</div>
+<figcaption>Enrollment ends here. A separate sign-in at /login requires a fresh authenticator code.</figcaption>
+</figure>
+<ol class="steps">
+<li><strong>Authorize the operator</strong>A trusted installer issues a private link. Outside local development, the installer must verify the mailbox first, supply that email and use HTTPS. On a local loopback address, the operator can choose an unused email in the form. Reissuing a link cancels the previous link and session.</li>
+<li><strong>Exchange the link for a browser session</strong>The browser reads the invitation from the URL fragment, removes it from the address bar and submits it to Next.js. Laravel checks the stored hash and consumes the invitation. Next.js sets a short-lived HttpOnly cookie scoped to <code>/api/admin/setup</code>.</li>
+<li><strong>Pair the authenticator</strong>The operator enters a name, email and password. The browser draws a QR code locally from the pairing key. The same key is available for manual entry. Laravel encrypts the key at rest. Anyone who copies it can generate codes, so keep it out of screenshots and support logs.</li>
+<li><strong>Commit once</strong>Laravel locks the single <code>admin_setup</code> row, rechecks the grant and verifies the six-digit time-based code. Only a valid code saves the account. The transaction also writes <code>admin_enrolled</code> and sets <code>completed_at</code>. Deleting the account later does not reopen setup.</li>
+</ol>
+<p class="note"><strong>Why lock a row that already exists?</strong> Two requests could both find zero admins. Locking the same permanent row forces the second request to wait, then see that setup has closed. The concurrent test returned HTTP 204 for one request and 410 for the other.</p>
+<div class="source"><small>Follow the flow</small><a href="threvo-backend/app/Console/Commands/IssueAdminSetup.php">Invitation issuer</a><a href="threvo-frontend/app/admin/setup/SetupForm.tsx">SetupForm</a><a href="threvo-frontend/app/api/admin/setup/route.ts">Cookie exchange</a><a href="threvo-backend/app/Services/AdminSetup.php">AdminSetup</a><a href="threvo-backend/ADMIN.md">Recovery guide</a></div>
+</section>
+
+<section id="roles" data-title="Roles and sessions">
+<div class="eyebrow">08 &nbsp; / &nbsp; Authorization</div>
+<h2>Who can manage whom?</h2>
+<p class="lead">A user can be a company admin at Acme and an employee at Globex. The platform checks the account first, then resolves permissions for the requested workspace.</p>
+<table><thead><tr><th scope="col">Role</th><th scope="col">Authority</th><th scope="col">Boundary</th></tr></thead><tbody>
+<tr><td>Super admin</td><td>View platform totals and audit events. Suspend or restore ordinary accounts and entire workspaces.</td><td>Cannot read customer documents or chats, manage memberships or suspend another super admin from the dashboard.</td></tr>
+<tr><td>Workspace owner</td><td>Manage settings, appoint or demote admins, manage members and set document audiences.</td><td>Only within the owned workspace. Other people’s chat threads remain private.</td></tr>
+<tr><td>Company admin</td><td>Invite and manage employees, review activity and upload or delete shared documents.</td><td>Cannot manage owners or other admins, change roles or access owner-only documents.</td></tr>
+<tr><td>Employee</td><td>View the active roster, read shared documents and ask questions in personal threads.</td><td>Cannot manage members, view invitations or see administrative activity.</td></tr>
+</tbody></table>
+<p>The platform role lives in <code>users.role</code>. Laravel checks <code>workspaces.owner_id</code> for ownership and the active <code>workspace_user</code> row for delegated admin access. The interface calls the <code>member</code> role “Employee”.</p>
+<h3>One login page, two session types</h3>
+<div class="cols">
+<div><h3>Workspace users</h3><p>After password authentication, Next.js stores access and refresh tokens in HttpOnly cookies. The proxy can renew an expired access token. Each protected workspace request still needs a valid account and permission for that operation.</p></div>
+<div><h3>Super admins</h3><p>A correct password returns HTTP 202 and no token. A fresh authenticator code unlocks a 15-minute token with the exact <code>platform:admin-mfa</code> ability. The browser receives a strict HttpOnly cookie and no refresh token. Expiry requires sign-in again.</p></div>
+</div>
+<h3>What does the platform dashboard count?</h3>
+<p><code>/admin</code> shows user and workspace counts, suspensions, and 30 days of saved AI replies and recorded tokens. The optional cost estimate multiplies input and output tokens by separate rates per million. Missing rates leave the estimate blank. Deleted chats, query rewrites and embeddings fall outside this calculation.</p>
+<div class="source"><small>Read the code</small><a href="threvo-backend/app/Http/Controllers/AuthController.php">Login</a><a href="threvo-backend/app/Http/Middleware/AccountAccess.php">AccountAccess</a><a href="threvo-backend/app/Policies/WorkspacePolicy.php">WorkspacePolicy</a><a href="threvo-backend/app/Enums/WorkspaceRole.php">Document audiences</a><a href="threvo-backend/app/Http/Controllers/AdminController.php">Platform metrics</a></div>
+</section>
+
+<section id="people" data-title="Access changes">
+<div class="eyebrow">09 &nbsp; / &nbsp; Employee management</div>
+<h2>What happens when access changes?</h2>
+<p class="lead">Rahul works in two companies. Acme wants to stop his access, but he still needs Globex. Which record should change?</p>
+<div class="box" id="scenario">
+<div class="tabs" role="group" aria-label="Choose an access change">
+<button aria-pressed="true">Suspend membership</button><button aria-pressed="false">Remove employee</button><button aria-pressed="false">Pause Acme</button><button aria-pressed="false">Suspend account</button>
+</div>
+<div aria-live="polite" aria-atomic="true">
+<div class="outcomes"><div>Login<strong>Allowed</strong></div><div>Acme<strong>Blocked</strong></div><div>Globex<strong>Allowed</strong></div></div>
+<p id="explanation"></p><p id="recovery"></p>
+</div>
+</div>
+<table class="print-scenarios"><thead><tr><th>Change</th><th>Login</th><th>Acme</th><th>Globex</th><th>How to restore access</th></tr></thead><tbody></tbody></table>
+<p class="note"><strong>If no workspace remains active</strong>, a user with membership history can still sign in and sees “Access restricted”. A global suspension blocks sign-in and revokes access and refresh tokens. Restoring the account requires a new login.</p>
+<h3>Trace a decision from the People screen</h3>
+<ol class="steps">
+<li><strong>Read current state</strong>Next.js loads the workspace. Managers get paginated members, invitations, activity and usage counts. Employees get an active roster. <code>WorkspacePeopleQuery</code> scopes searches to this workspace. An API resource formats the response.</li>
+<li><strong>Confirm the action</strong>The manager selects a person and enters a reason. Next.js checks the request origin and forwards the action, target ID, revision and reason to <code>PATCH /api/workspaces/{workspace}/people</code>. The Form Request checks management access and validates the fields.</li>
+<li><strong>Recheck before writing</strong>The action locks the workspace and checks the manager’s current rights. The policy protects the owner, the acting user and admin peers. If the target changed since the list loaded, a stale revision returns HTTP 409. Refresh before deciding again.</li>
+<li><strong>Record the result</strong>Membership changes and <code>workspace_events</code> commit together. The platform records its separate decisions in <code>admin_events</code>. Visible workspace tabs recheck access every 30 seconds and on return. Server checks apply on the next protected request.</li>
+</ol>
+<h3>Can an old invitation restore access?</h3>
+<p>Suspending or removing a member deletes pending invitations for their address. Resending rotates the link and increments its revision. A queued email job checks that revision before issuing a token. Redemption requires the matching verified email and a usable link. A removed admin who rejoins starts as an employee.</p>
+<div class="source"><small>Trace the write</small><a href="threvo-frontend/app/(app)/workspaces/[id]/PeoplePanel.tsx">PeoplePanel</a><a href="threvo-backend/app/Http/Controllers/WorkspacePeopleController.php">Controller</a><a href="threvo-backend/app/Http/Requests/UpdateWorkspacePeopleRequest.php">Form Request</a><a href="threvo-backend/app/Services/WorkspacePeopleQuery.php">Query</a><a href="threvo-backend/app/Http/Resources/WorkspacePeopleResource.php">Resource</a><a href="threvo-backend/app/Actions/Workspace/UpdateWorkspacePeopleAction.php">Action</a><a href="threvo-backend/app/Actions/WorkspaceInvitation/AcceptInvitationAction.php">Redemption</a></div>
+</section>
+<section id="decisions" data-title="Engineering decisions">
+<div class="eyebrow">10 &nbsp; / &nbsp; Design review</div><h2>Why these engineering choices?</h2>
+<p class="lead">Each decision trades one benefit for a cost. Which constraints would justify a different design?</p>
+<div class="row" style="margin:24px 0 4px"><h3>Decision records</h3><button class="expand">Expand all</button></div>
+<details open><summary><small>01</small>Keep policy logic in Laravel</summary><p><strong>Benefit.</strong> One service owns authorization, retrieval, citations and database transactions. The worker shares its code. <strong>Cost.</strong> Web requests and AI processing share a deployment lifecycle. <strong>Revisit when</strong> the worker needs a different runtime or resource profile that independent worker scaling cannot handle.</p></details>
+<details><summary><small>02</small>Use a Next.js backend for frontend</summary><p><strong>Benefit.</strong> HttpOnly cookies keep raw tokens out of application JavaScript. Server-rendered pages can fetch initial data directly from Laravel. <strong>Cost.</strong> Interactive requests take an extra network hop. <strong>Revisit when</strong> tracing shows proxy overhead or buffering dominates response time. Laravel must still authorize every request.</p></details>
+<details><summary><small>03</small>Process uploads on a database queue</summary><p><strong>Benefit.</strong> Workers can retry parsing and indexing without holding an upload request open. <strong>Cost.</strong> Queue activity competes with search and application queries. <strong>Revisit when</strong> queue wait time grows alongside database contention. Measure job age and worker utilization before moving to a separate broker.</p></details>
+<details><summary><small>04</small>Keep vectors and permissions in PostgreSQL</summary><p><strong>Benefit.</strong> One database can update an audience and its chunks together. <strong>Cost.</strong> Approximate vector search may have to examine many candidates for a small tenant. <strong>Revisit when</strong> tenant-specific recall drops or latency rises. Compare approximate results with exact search before considering partitioning or another store.</p></details>
+<details><summary><small>05</small>Combine lexical and semantic ranks</summary><p><strong>Benefit.</strong> Keyword matching can rescue a term that semantic search ranks poorly. <strong>Cost.</strong> Two candidate queries and another index need resources. <strong>Revisit when</strong> representative evaluations show no gain, especially for multilingual documents. Compare both modes with identical query vectors.</p></details>
+<details><summary><small>06</small>Preserve pages and overlap nearby chunks</summary><p><strong>Benefit.</strong> The PDF reader can open the exact cited page. Overlap keeps some boundary sentences together. <strong>Cost.</strong> A rule spanning two pages may require two passages, while overlapping passages may repeat a fact. <strong>Revisit when</strong> missing exceptions and duplicate retrieval dominate errors.</p></details>
+<details><summary><small>07</small>Verify the answer before releasing text</summary><p><strong>Benefit.</strong> A rejected draft never appears as an answer. <strong>Cost.</strong> Another model call adds latency and quota use. Using the same model for both passes leaves correlated errors possible. <strong>Revisit when</strong> human reviewers find missed contradictions or excessive refusals. Compare reviewers on the same labeled examples.</p></details>
+<details><summary><small>08</small>Use server-sent events for chat</summary><p><strong>Benefit.</strong> One HTTP response carries thread metadata, evidence and verified text in order. <strong>Cost.</strong> Proxies can buffer output and disconnects require explicit handling. <strong>Revisit when</strong> the product needs continuous two-way communication, such as shared live editing.</p></details>
+<details><summary><small>09</small>Separate identity from workspace membership</summary><p>One account can hold different roles at different companies. An employee leaving Acme keeps access to Globex. Every tenant query must check the correct workspace and active membership. Tests need at least two workspaces to catch mistakes.</p></details>
+<details><summary><small>10</small>Combine row locks with revision checks</summary><p>A row lock serializes competing writes. A revision detects a stale decision made before the transaction began. Locking the workspace simplifies coordination with invite redemption, but unrelated changes in a large company can wait behind one another. Measure lock time before narrowing the scope.</p></details>
+<details><summary><small>11</small>Give enrollment and login separate credentials</summary><p>A leaked setup invitation can authorize enrollment until it expires or is consumed. Its short lifetime and single use limit exposure. Keeping setup separate from login means the operator must wait for a fresh code, and recovery requires a trusted operator.</p></details>
+</section>
+<section id="evaluation" data-title="Evaluation and study">
+<div class="eyebrow">11 &nbsp; / &nbsp; Evaluation</div><h2>What did the tests prove?</h2>
+<p class="lead">The local regression suite passed 194 tests with 1,105 assertions. The Gemini results come from an earlier run on seven synthetic documents across Acme and Globex.</p>
+<p>Browser checks covered enrollment, a rejected code, link reuse, fresh-code login, company admin changes and employee access. Two Laravel servers submitted valid enrollment requests concurrently. Exactly one admin and one enrollment event were created.</p>
+<div class="metrics"><div><b>194</b>Backend tests passed</div><div><b>21 / 21</b>Earlier live cases passed</div><div><b>3.50 s</b>Median answer time</div><div><b>6.67 s</b>95th percentile</div></div>
+<p>The live suite checked ten direct answers, nine questions requiring abstention and two subtotal turns. Both retrieval modes ranked the expected evidence first for all ten direct questions. The sample showed a tie. It gives no basis for claiming that hybrid ranking improved accuracy.</p>
+<p>The checks look for expected facts and citations. They can miss extra claims, ambiguous eligibility and subtly misleading language. The model can also respond differently on a later run. The latency measurements exclude pauses between test questions.</p>
+<div class="block"><p><strong>Release judgment</strong> &nbsp; Before a pilot, verify HTTPS certificates on every connection, disable debug output and test account recovery. Test real policy variations approved for the provider, concurrency, quotas and revocation under load. Review the privacy implications of sending document text and questions to Gemini.</p></div>
+<div class="row" style="margin-top:28px"><h3>Check your understanding</h3><button class="expand">Expand all</button></div>
+<details><summary>Why might a top-ranked passage still lead to a refusal?</summary><p>A retrieval score is relative. A page about the ethics hotline might be the closest match to a security hotline question. The verifier should reject the contact mismatch even if the citation exists.</p></details>
+<details><summary>What should you inspect if the total is wrong?</summary><p>Read the resolved question, inspect the retrieved passages and check whether all three annual grants apply to the same group. Then inspect the extracted inputs, arithmetic and verifier decision. This separates search failures from reasoning failures.</p></details>
+<details><summary>Why might the model finish before the user sees text?</summary><p>The server buffers generated text and checks the evidence. The browser can receive the thread ID and sources while it waits. Measure retrieval, generation and review separately before optimizing the UI.</p></details>
+<details><summary>What changes if you replace the embedding model?</summary><p>Re-embed the corpus and query it with the same model. Equal vector lengths alone do not guarantee compatible meaning. A new width also needs a matching database column and index. Validate recall and keep a rollback path.</p></details>
+<details><summary>Why can a company admin delete a shared policy but never read an owner-only one?</summary><p>Management permissions and reading audiences are separate. The document query and retrieval service both use the permitted audiences for the workspace role. Company admins see only the shared audience.</p></details>
+<h3>Study the implementation</h3>
+<p>The configured defaults are <code>gemini-3.5-flash-lite</code> for chat and <code>gemini-embedding-001</code> for embeddings. Start with the evaluation cases, then follow the request through the service files linked in each chapter.</p>
+<div class="source"><a href="threvo-backend/tests/Feature/Auth/AdminSetupTest.php">Enrollment tests</a><a href="threvo-backend/tests/Feature/Auth/PlatformAdminTest.php">Platform tests</a><a href="threvo-backend/tests/Feature/Workspace/WorkspacePeopleTest.php">Membership tests</a><a href="threvo-backend/tests/Evaluation/README.md">Evaluation and rollout guide</a><a href="threvo-backend/tests/Evaluation/LiveRagTest.php">LiveRagTest</a><a href="seed-data/golden-questions.csv">Reference questions</a></div>
+</section>
+<footer><a href="#system">↑ Back to the system map</a><p style="margin-top:12px">This guide works offline. Source links and the sample handbook resolve when the HTML file stays at the root of the Threvo repository.</p></footer>
+</main></div>
+<script>
+const all=s=>Array.from(document.querySelectorAll(s)),get=s=>document.querySelector(s);
+const chapters=all('section'),nav=get('nav'),jump=get('#jump');
+chapters.forEach((s,i)=>{
+ const n=String(i+1).padStart(2,'0'),a=document.createElement('a');
+ a.href='#'+s.id;a.innerHTML='<b>'+n+'</b>'+s.dataset.title;nav.append(a);
+ jump.add(new Option(n+' · '+s.dataset.title,s.id));
+});
+jump.onchange=()=>location.hash=jump.value;
+function scrollState(){
+ let i=chapters.findLastIndex(s=>s.getBoundingClientRect().top<=115);
+ i=Math.max(0,i);
+ if(innerHeight+scrollY>=document.documentElement.scrollHeight-2)i=chapters.length-1;
+ [...nav.children].forEach((a,j)=>{if(i===j)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')});
+ if(document.activeElement!==jump)jump.selectedIndex=i;
+ get('#progress').style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%';
+}
+addEventListener('scroll',scrollState,{passive:true});addEventListener('resize',scrollState);scrollState();
+const scenarios=[
+ {access:['Allowed','Blocked','Allowed'],why:'An Acme manager suspends Rahul’s membership. His role and history remain in place. Other Acme employees keep access.',restore:'Restore his Acme membership to reinstate his previous role.'},
+ {access:['Allowed','Removed','Allowed'],why:'An Acme manager removes Rahul. His old membership is retained for history and any delegated admin role is cleared.',restore:'Send a new invitation. He returns as an employee once he accepts.'},
+ {access:['Allowed','Blocked','Allowed'],why:'A super admin pauses the Acme workspace. Everyone at Acme loses access, including the owner. Globex is unaffected.',restore:'Restore Acme. Members who were individually suspended remain suspended.'},
+ {access:['Blocked','Blocked','Blocked'],why:'A super admin suspends Rahul’s account. Access and refresh tokens are revoked across all companies.',restore:'Restore the account and sign in again. Workspace restrictions still apply.'}
+];
+const choices=all('#scenario button'),states=all('.outcomes strong');
+function showScenario(index){
+ const item=scenarios[index];
+ choices.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+ states.forEach((state,i)=>{
+  state.textContent=item.access[i];
+  state.toggleAttribute('data-denied',item.access[i]!=='Allowed');
+ });
+ get('#explanation').textContent=item.why;
+ get('#recovery').textContent=item.restore;
+}
+choices.forEach((button,index)=>{
+ button.onclick=()=>showScenario(index);
+ const row=get('.print-scenarios tbody').insertRow();
+ const item=scenarios[index];
+ [button.textContent,...item.access,item.restore].forEach(value=>row.insertCell().textContent=value);
+});
+showScenario(0);
+const turns=all('#turns button'),traces=all('.trace');
+turns.forEach((b,i)=>b.onclick=()=>{turns.forEach((t,j)=>{t.setAttribute('aria-pressed',String(i===j));traces[j].hidden=i!==j})});
+const sliders=all('.rank input'),semantic=[1,4,2];
+function rank(){
+ const scores=sliders.map((el,i)=>{
+ const r=Number(el.value),score=1/(60+semantic[i])+(r===19?0:1/(60+r));
+ get('#r'+i).value=r===19?'Absent':r;
+ get('#s'+i).textContent=score.toFixed(5);return score;
+ });
+ const top=scores.indexOf(Math.max(...scores)),row=sliders[top].closest('tr');
+ get('#winner').textContent='Highest score · '+row.cells[0].textContent+'   —   1/(60 + '+semantic[top]+')'+(sliders[top].value==='19'?'':' + 1/(60 + '+sliders[top].value+')')+' = '+scores[top].toFixed(5);
+}
+sliders.forEach(el=>el.oninput=rank);get('#reset').onclick=()=>{sliders.forEach(el=>el.value=el.defaultValue);rank()};rank();
+all('.expand').forEach(b=>{
+ const items=Array.from(b.closest('section').querySelectorAll('details'));
+ function update(){b.textContent=items.every(d=>d.open)?'Collapse all':'Expand all'}
+ items.forEach(d=>d.ontoggle=update);
+ b.onclick=()=>{const show=items.some(d=>!d.open);items.forEach(d=>d.open=show);update()};
+});
+get('#print').onclick=()=>window.print();
+let closed=[];
+addEventListener('beforeprint',()=>{closed=all('details:not([open])');closed.forEach(d=>d.open=true)});
+addEventListener('afterprint',()=>closed.forEach(d=>d.open=false));
+</script></body></html>

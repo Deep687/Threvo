@@ -1,0 +1,14 @@
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap");
+* { box-sizing: border-box; margin: 0; }
+body { background: #090e1c; color: #f8faff; font-family: Geist, system-ui, sans-serif; }
+.brand { display: flex; align-items: center; gap: .3em; font-size: 36px; letter-spacing: -.05em; font-weight: 700; }
+.brand svg { width: 1.3em; fill: #a3afff; }
+h1 { font-size: 88px; line-height: 1.04; letter-spacing: -.065em; font-weight: 600; }
+strong { color: #a3afff; font-weight: inherit; }
+.hero { height: 100vh; display: flex; justify-content: center; flex-direction: column; gap: 40px; padding: 0 7%; }
+.hero p { font-size: 26px; color: #bec8db; }
+.banner { flex-direction: row; justify-content: space-between; align-items: center; }
+.banner .brand { font-size: 62px; }
+.banner h1 { font-size: 60px; }
+.wave { position: absolute; inset: 0; height: 100%; width: 100%; z-index: -1; }
+.banner .wave { top: 18%; height: 82%; }
