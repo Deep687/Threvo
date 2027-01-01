@@ -24,8 +24,20 @@ class JoinWorkspaceAction
      */
     public function handle(Workspace $workspace, User $user, WorkspaceRole $role = WorkspaceRole::Member): bool
     {
-        if ($workspace->hasMember($user)) {
-            return false;
+        $existing = $workspace->roster()->whereKey($user->id)->first();
+        if ($existing) {
+            if (! $existing->pivot->removed_at) {
+                return false;
+            }
+            $workspace->roster()->updateExistingPivot($user->id, [
+                'role' => WorkspaceRole::Member->value,
+                'joined_at' => now(),
+                'removed_at' => null,
+                'suspended_at' => null,
+                'revision' => $existing->pivot->revision + 1,
+            ]);
+
+            return true;
         }
 
         $workspace->members()->attach($user->id, [

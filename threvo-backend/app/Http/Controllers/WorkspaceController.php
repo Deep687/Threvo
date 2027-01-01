@@ -48,7 +48,12 @@ class WorkspaceController extends Controller
 
         $workspaces = $this->workspaceService->fetchMyWorkspaces(Auth::user());
 
-        return $this->success(WorkspaceResource::collection($workspaces), 200, 'Workspaces fetched successfully');
+        return response()->json([
+            'data' => WorkspaceResource::collection($workspaces),
+            'statusCode' => 200,
+            'message' => 'Workspaces fetched successfully',
+            'restricted' => $workspaces->isEmpty() && $this->workspaceService->hasMembershipHistory(Auth::user()),
+        ]);
     }
 
     /**

@@ -5,9 +5,15 @@ namespace App\Services;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 class WorkspaceService
 {
+    public function hasMembershipHistory(User $user): bool
+    {
+        return DB::table('workspace_user')->where('user_id', $user->id)->exists();
+    }
+
     /**
      * Fetch every workspace the user belongs to.
      *
@@ -25,6 +31,7 @@ class WorkspaceService
     public function fetchMyWorkspaces(User $user): Collection
     {
         return $user->workspaces()
+            ->whereNull('workspaces.suspended_at')
             ->orderBy('name')
             ->get();
     }

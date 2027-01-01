@@ -28,7 +28,7 @@ class WorkspaceInvitationController extends Controller
     /**
      * List the invitations still awaiting acceptance.
      *
-     * Owners only — the pending list is administrative, not part of the roster.
+     * Managers only — the pending list is administrative, not part of the roster.
      *
      * @param  Workspace  $workspace
      * @return JsonResponse
@@ -51,7 +51,7 @@ class WorkspaceInvitationController extends Controller
      * Invite an email address to this workspace.
      *
      * The token is absent from the response on purpose — it belongs in the emailed link only.
-     * Owner-only; `WorkspaceInvitationRequest::authorize()` enforces it before validation runs.
+     * Managers only; `WorkspaceInvitationRequest::authorize()` enforces it before validation runs.
      *
      * @param  WorkspaceInvitationRequest  $request
      * @param  Workspace  $workspace
@@ -151,7 +151,7 @@ class WorkspaceInvitationController extends Controller
      */
     private function rejectUnusable(?WorkspaceInvitation $invitation): ?JsonResponse
     {
-        if (! $invitation) {
+        if (! $invitation || ! $invitation->workspace || $invitation->workspace->suspended_at) {
             return $this->error(null, 404, 'This invitation link is not valid.');
         }
 

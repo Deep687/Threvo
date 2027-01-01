@@ -15,6 +15,9 @@ use App\Traits\ApiResponser;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Routes are scope-bound, so `{document}` only resolves inside its own `{workspace}`: passing the
@@ -65,6 +68,8 @@ class DocumentController extends Controller
     {
         $this->authorize('uploadDocument', $workspace);
 
+        abort_if($request->enum('audience', DocumentAudience::class) === DocumentAudience::Owners
+            && $workspace->owner_id !== Auth::id(), 403);
         $document = $this->uploadDocumentAction->handle(
             $workspace,
             Auth::user(),
@@ -89,6 +94,22 @@ class DocumentController extends Controller
         abort_unless($workspace->documents()->visibleTo(Auth::user(), $workspace)->whereKey($document->id)->exists(), 404);
 
         return $this->success(new DocumentResource($document->load('uploader:id,name')), 200, 'Document fetched successfully');
+    }
+
+    public function preview(Workspace $workspace, Document $document): StreamedResponse
+    {
+        $this->authorize('viewDocuments', $workspace);
+        abort_unless($workspace->documents()->visibleTo(Auth::user(), $workspace)->whereKey($document->id)->exists(), 404);
+        abort_unless($document->mime_type === 'application/pdf', 404);
+
+        $disk = Storage::disk(config('filesystems.documents'));
+        abort_unless($disk->exists($document->path), 404);
+
+        return $disk->download($document->path, 'document.pdf', [
+            'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**
@@ -119,7 +140,14 @@ class DocumentController extends Controller
     {
         $this->authorize('deleteDocument', $workspace);
 
-        $this->deleteDocumentAction->handle($document);
+        DB::transaction(function () use ($workspace, $document) {
+            $current = $workspace->documents()
+                ->visibleTo(Auth::user(), $workspace)
+                ->lockForUpdate()
+                ->findOrFail($document->id);
+
+            $this->deleteDocumentAction->handle($current);
+        });
 
         return $this->success(null, 200, 'Document deleted successfully');
     }

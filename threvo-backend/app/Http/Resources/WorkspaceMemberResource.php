@@ -18,6 +18,7 @@ class WorkspaceMemberResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'is_owner' => (bool) $this->is_owner,
+            'role' => $this->is_owner ? 'owner' : $this->pivot->role,
             'joined_at' => $this->pivot->joined_at,
         ];
     }

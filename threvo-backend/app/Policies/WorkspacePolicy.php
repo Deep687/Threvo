@@ -2,20 +2,11 @@
 
 namespace App\Policies;
 
+use App\Enums\WorkspaceRole;
 use App\Models\User;
 use App\Models\Workspace;
 
-/**
- * Authorises tenant-level access to a workspace.
- *
- * Every workspace is private, so each ability below resolves to one question: does the user
- * have a `workspace_user` row for this workspace? Ownership is the only elevation above
- * membership, and it governs the workspace record itself — not the documents inside it.
- *
- * This class is the HTTP-facing half of tenant isolation. The other half lives in the
- * retrieval query, which filters on `workspace_id` independently. Neither layer may assume
- * the other ran, and there is deliberately no platform-admin bypass in either.
- */
+/** Tenant access always depends on an active workspace membership. */
 class WorkspacePolicy
 {
     /**
@@ -51,12 +42,9 @@ class WorkspacePolicy
         return $workspace->owner_id === $user->id;
     }
 
-    /**
-     * Invite or remove members. Owner-only, and the gate the invite flow will authorise against.
-     */
     public function manageMembers(User $user, Workspace $workspace): bool
     {
-        return $workspace->owner_id === $user->id;
+        return $workspace->owner_id === $user->id || $workspace->hasMemberWithRole($user, WorkspaceRole::Admin);
     }
 
     /**
@@ -68,27 +56,34 @@ class WorkspacePolicy
         return $workspace->hasMember($user);
     }
 
-    /**
-     * Owner-only. Whatever is uploaded becomes what the assistant cites as company policy, so a
-     * member who could upload could publish a fake policy to every colleague. A curator role
-     * (e.g. Editor) is the way to widen this, not membership.
-     */
     public function uploadDocument(User $user, Workspace $workspace): bool
     {
-        return $workspace->owner_id === $user->id;
+        return $this->manageMembers($user, $workspace);
     }
 
-    /**
-     * Change a document's audience. Owner-only, like upload: deciding who sees a policy is curation.
-     */
     public function updateDocument(User $user, Workspace $workspace): bool
     {
         return $workspace->owner_id === $user->id;
     }
 
+    public function manageMember(User $actor, Workspace $workspace, User $target, string $action): bool
+    {
+        if ($target->is($actor) || $workspace->owner_id === $target->id) {
+            return false;
+        }
+
+        if ($workspace->owner_id === $actor->id) {
+            return true;
+        }
+
+        return $workspace->hasMemberWithRole($actor, WorkspaceRole::Admin)
+            && $target->pivot->role === WorkspaceRole::Member->value
+            && in_array($action, ['suspend', 'restore', 'remove'], true);
+    }
+
     public function deleteDocument(User $user, Workspace $workspace): bool
     {
-        return $workspace->owner_id === $user->id;
+        return $this->manageMembers($user, $workspace);
     }
 
     /**
